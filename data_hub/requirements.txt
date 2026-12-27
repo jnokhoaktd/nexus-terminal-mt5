@@ -1,0 +1,13 @@
+# NEXUS Data Hub — Python dependencies
+# Install from repo root:  pip install -r data_hub/requirements.txt
+fastapi>=0.110
+uvicorn[standard]>=0.27
+httpx>=0.27
+python-dotenv>=1.0
+pydantic>=2.5,<3
+
+# MetaTrader5 is Windows-only and OPTIONAL. Without it (or with the terminal closed)
+# the hub streams a deterministic synthetic feed in "standby" mode.
+MetaTrader5; sys_platform == "win32"
+
+# Dev / tests (optional):  pip install pytest
