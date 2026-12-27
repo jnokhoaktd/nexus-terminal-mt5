@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
@@ -482,9 +482,16 @@
     </div>
   </div>
 
+  <script src="./nexus_web_bridge.js"></script>
   <script>
-        const isGuestViewer = !["127.0.0.1", "localhost"].includes(location.hostname);
-    if (isGuestViewer) {
+    const isCloudMode = Boolean(window.__NEXUS_CLOUD_MODE__);
+    const isGuestViewer = !isCloudMode && !["127.0.0.1", "localhost"].includes(location.hostname);
+    if (isCloudMode) {
+      window.addEventListener("DOMContentLoaded", () => {
+        const brand = document.querySelector(".brand");
+        if (brand) brand.innerText = "NEXUS CLOUD [LIVE DEMO]";
+      });
+    } else if (isGuestViewer) {
       window.addEventListener("DOMContentLoaded", () => {
         document.querySelector(".brand").innerText = "NEXUS LIVE [VIEW ONLY]";
         document.getElementById("t-bal").style.filter = "blur(5px)";
@@ -987,6 +994,7 @@
         handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: true },
         handleScale: { axisPressedMouseMove: { time: true, price: true }, mouseWheel: true, pinch: true },
       });
+      window.__nexusMainChartRef = chart;
 
       candleSeries = chart.addCandlestickSeries({
         upColor: '#10b981', downColor: '#ef4444',
@@ -1841,8 +1849,8 @@
 })();
 </script>
 <!-- NEXUS_BLOOMBERG_SHELL_END -->
-<script src="/nexus_indicators.js"></script>
-<script src="/nexus_studio.js"></script>
+<script src="./nexus_indicators.js"></script>
+<script src="./nexus_studio.js"></script>
 </body>
 </html>
 

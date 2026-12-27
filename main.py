@@ -1,4 +1,4 @@
-﻿import asyncio
+import asyncio
 import json
 import numpy as np
 from datetime import datetime
@@ -640,6 +640,10 @@ import os as _os
 from fastapi.responses import FileResponse as _FileResponse
 
 _IND_STORE_PATH = _os.path.join(_os.path.dirname(__file__), "custom_indicators.json")
+
+@app.get("/nexus_web_bridge.js")
+async def serve_nexus_web_bridge_js():
+    return _FileResponse("nexus_web_bridge.js", media_type="application/javascript")
 
 @app.get("/nexus_indicators.js")
 async def serve_nexus_indicators_js():
