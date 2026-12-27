@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <title>NEXUS INSTITUTIONAL // BLOOMBERG QUANT & COLAB DL</title>
-  <script src="https://unpkg.com/lightweight-charts@4.1.1/dist/lightweight-charts.standalone.production.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://unpkg.com/lightweight-charts@4.1.1/dist/lightweight-charts.standalone.production.js" integrity="sha384-2Yiz1jBuc53MdRCA3ojcpk7cAoW2uFfKcetY6JKbqUetb537Hq2uPJrqM1Mj2AKx" crossorigin="anonymous"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" integrity="sha512-dLxUelApnYxpLt6K2iomGngnHO83iUvZytA3YjDUCjT0HDOHKXnVYdf3hU4JjM8uEhxf9nD1/ey98U3t2vZ0qQ==" crossorigin="anonymous"></script>
   <style>
     :root {
       --bg-0: #070a0f;
@@ -962,7 +962,9 @@
     function log(msg) {
       const box = document.getElementById("console");
       const t = new Date().toLocaleTimeString('en-GB');
-      box.innerHTML = `<div>[${t}] ${msg}</div>` + box.innerHTML;
+      const row = document.createElement("div");
+      row.textContent = `[${t}] ${msg}`;
+      box.prepend(row);
     }
 
     async function toggleQuantBot() {
@@ -1350,15 +1352,26 @@
           document.getElementById("qd-trader").innerText = d.quant_desk.status;
 
           if (d.quant_desk.agent_chat) {
-            document.getElementById("agent-feed").innerHTML = d.quant_desk.agent_chat.map(m => `
-              <div class="chat-bubble" style="border-left: 3px solid ${m.color};">
-                <div class="chat-meta">
-                  <span style="color:${m.color};">${m.agent}</span>
-                  <span style="color:var(--muted);">${m.time}</span>
-                </div>
-                <div>${m.msg}</div>
-              </div>
-            `).join("");
+            const feed = document.getElementById("agent-feed");
+            feed.replaceChildren(...d.quant_desk.agent_chat.map(m => {
+              const color = /^#[\da-f]{3,8}$/i.test(String(m.color ?? "")) ? m.color : "var(--cyan)";
+              const bubble = document.createElement("div");
+              bubble.className = "chat-bubble";
+              bubble.style.borderLeft = `3px solid ${color}`;
+              const meta = document.createElement("div");
+              meta.className = "chat-meta";
+              const agent = document.createElement("span");
+              agent.style.color = color;
+              agent.textContent = String(m.agent ?? "");
+              const time = document.createElement("span");
+              time.style.color = "var(--muted)";
+              time.textContent = String(m.time ?? "");
+              meta.append(agent, time);
+              const message = document.createElement("div");
+              message.textContent = String(m.msg ?? "");
+              bubble.append(meta, message);
+              return bubble;
+            }));
           }
         }
 
@@ -1375,27 +1388,56 @@
           const c = d.tape.side === "ASK" ? "var(--green)" : (d.tape.side === "BID" ? "var(--red)" : "var(--muted)");
           const row = document.createElement("div");
           row.className = "tape-line";
-          row.innerHTML = `<span style="color:var(--muted)">${d.tape.time}</span><span style="color:${c};font-weight:bold;">${d.tape.price}</span><span>${d.tape.side}</span>`;
+          const time = document.createElement("span");
+          time.style.color = "var(--muted)";
+          time.textContent = String(d.tape.time ?? "");
+          const price = document.createElement("span");
+          price.style.color = c;
+          price.style.fontWeight = "bold";
+          price.textContent = String(d.tape.price ?? "");
+          const side = document.createElement("span");
+          side.textContent = String(d.tape.side ?? "");
+          row.append(time, price, side);
           tape.prepend(row);
           if (tape.children.length > 35) tape.removeChild(tape.lastChild);
         }
 
-        document.getElementById("pos-cnt").innerText = `${d.positions.length} OPEN`;
-        document.getElementById("pos-tbody").innerHTML = d.positions.map(p => `
-          <tr>
-            <td>#${p.ticket}</td>
-            <td><b>${p.symbol}</b></td>
-            <td style="color:${p.source==='AI_BOT'?'var(--cyan)':'var(--muted)'};">${p.source}</td>
-            <td style="color:${p.type==='BUY'?'var(--green)':'var(--red)'};font-weight:bold;">${p.type}</td>
-            <td>${p.volume}</td>
-            <td>${p.open}</td>
-            <td style="color:${p.profit>=0?'var(--green)':'var(--red)'};font-weight:bold;">$${p.profit.toFixed(2)}</td>
-            <td>
-              <button class="btn-ui" onclick="moveBE(${p.ticket})">BE</button>
-              <button class="btn-ui" onclick="closePos(${p.ticket})">X</button>
-            </td>
-          </tr>
-        `).join("");
+        const positions = Array.isArray(d.positions) ? d.positions : [];
+        document.getElementById("pos-cnt").innerText = `${positions.length} OPEN`;
+        document.getElementById("pos-tbody").replaceChildren(...positions.map(p => {
+          const row = document.createElement("tr");
+          const addCell = value => {
+            const cell = document.createElement("td");
+            cell.textContent = String(value ?? "");
+            row.append(cell);
+            return cell;
+          };
+          const ticket = Number(p.ticket);
+          const profit = Number(p.profit);
+          addCell(`#${p.ticket}`);
+          addCell(p.symbol);
+          const source = addCell(p.source);
+          source.style.color = p.source === "AI_BOT" ? "var(--cyan)" : "var(--muted)";
+          const type = addCell(p.type);
+          type.style.color = p.type === "BUY" ? "var(--green)" : "var(--red)";
+          type.style.fontWeight = "bold";
+          addCell(p.volume);
+          addCell(p.open);
+          const profitCell = addCell(`$${Number.isFinite(profit) ? profit.toFixed(2) : "0.00"}`);
+          profitCell.style.color = profit >= 0 ? "var(--green)" : "var(--red)";
+          profitCell.style.fontWeight = "bold";
+          const actions = document.createElement("td");
+          for (const [label, action] of [["BE", moveBE], ["X", closePos]]) {
+            const button = document.createElement("button");
+            button.className = "btn-ui";
+            button.textContent = label;
+            button.disabled = !Number.isSafeInteger(ticket);
+            button.addEventListener("click", () => action(ticket));
+            actions.append(button);
+          }
+          row.append(actions);
+          return row;
+        }));
       };
     }
 

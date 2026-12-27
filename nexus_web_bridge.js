@@ -8,7 +8,8 @@
 
   const params = new URLSearchParams(location.search);
   const IS_CLOUD =
-    location.hostname.endsWith("github.io") ||
+    location.hostname === "github.io" ||
+    location.hostname.endsWith(".github.io") ||
     location.protocol === "file:" ||
     params.get("mode") === "cloud";
 
