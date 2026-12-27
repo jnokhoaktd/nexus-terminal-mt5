@@ -141,7 +141,6 @@ function VolatilityMesh() {
     sPos.needsUpdate = true;
     wPos.needsUpdate = true;
     pPos.needsUpdate = true;
-    solidGeo.computeVertexNormals();
 
     if (groupRef.current) {
       groupRef.current.rotation.y = Math.sin(t * 0.14) * 0.16;
@@ -198,7 +197,7 @@ function VolatilityMesh() {
 export function VolatilitySurface3D() {
   return (
     <Canvas
-      dpr={[1, 2]}
+      dpr={[1, 1.5]}
       camera={{ position: [6.5, 4.8, 7.8], fov: 37, near: 0.1, far: 100 }}
       gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
       className="w-full h-full"
@@ -217,7 +216,7 @@ export function VolatilitySurface3D() {
         minPolarAngle={0.22}
       />
       <EffectComposer multisampling={0}>
-        <Bloom luminanceThreshold={0.78} mipmapBlur intensity={0.42} radius={0.55} />
+        <Bloom luminanceThreshold={0.78} mipmapBlur levels={4} intensity={0.42} radius={0.55} />
         <Vignette eskil={false} offset={0.24} darkness={0.38} />
       </EffectComposer>
     </Canvas>

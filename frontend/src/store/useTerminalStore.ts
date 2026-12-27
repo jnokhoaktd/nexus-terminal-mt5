@@ -154,7 +154,7 @@ export const useTerminalStore = create<TerminalState>((set, get) => ({
   activeSymbol: 'BTCUSDT',
   dataMode: 'hybrid',
   surfaceMode: 'volatility',
-  galaxyIntensity: 0.88,
+  galaxyIntensity: 0.20,
   brainOpen: false,
   confluenceBrain: null,
   accountEquity: 50_000,

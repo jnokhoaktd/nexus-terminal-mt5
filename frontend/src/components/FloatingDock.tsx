@@ -60,19 +60,19 @@ export function FloatingDock() {
             key={item.id}
             id={`dock-${item.id}`}
             type="button"
-            whileHover={{ scale: 1.08, y: -2 }}
+            whileHover={{ y: -2 }}
             whileTap={{ scale: 0.96 }}
-            transition={{ type: 'spring', stiffness: 420, damping: 24 }}
+            transition={{ type: 'spring', stiffness: 460, damping: 30, mass: 0.55 }}
             onClick={() => setWorkspace(item.id)}
-            className={`relative rounded-full px-3.5 py-2 flex items-center gap-2 text-xs font-medium transition-colors whitespace-nowrap ${
+            className={`relative rounded-full px-3.5 py-2 flex items-center gap-2 text-xs font-medium transition-colors whitespace-nowrap transform-gpu ${
               isActive ? 'text-[#050712]' : 'text-[#A1A1AA] hover:text-[#F4F4F6]'
             }`}
           >
             {isActive && (
               <motion.span
                 layoutId="dock-active-pill"
-                transition={{ type: 'spring', stiffness: 280, damping: 26 }}
-                className="absolute inset-0 rounded-full bg-gradient-to-r from-[#e0f2fe] via-[#f4f4f6] to-[#fef3c7] shadow-[0_0_26px_rgba(56,189,248,0.5)]"
+                transition={{ type: 'spring', stiffness: 390, damping: 32, mass: 0.65 }}
+                className="absolute inset-0 rounded-full bg-gradient-to-r from-[#e0f2fe] via-[#f4f4f6] to-[#fef3c7] shadow-[0_0_24px_rgba(56,189,248,0.48)]"
               />
             )}
             <Icon className="relative z-10 w-3.5 h-3.5" />

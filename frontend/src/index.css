@@ -37,14 +37,14 @@
       rgba(14, 19, 34, 0.56) 0%,
       rgba(8, 11, 20, 0.48) 100%
     );
-    backdrop-filter: blur(24px) saturate(145%);
-    -webkit-backdrop-filter: blur(24px) saturate(145%);
+    backdrop-filter: blur(16px) saturate(135%);
+    -webkit-backdrop-filter: blur(16px) saturate(135%);
     border: 1px solid rgba(255, 255, 255, 0.09);
     box-shadow:
       inset 0 1px 0 0 rgba(255, 255, 255, 0.13),
       inset 0 0 24px rgba(56, 189, 248, 0.025),
-      0 20px 50px -14px rgba(0, 0, 0, 0.65);
-    transition: border-color 0.25s ease, box-shadow 0.25s ease;
+      0 18px 42px -14px rgba(0, 0, 0, 0.65);
+    transition: border-color 0.22s ease, box-shadow 0.22s ease;
   }
 
   .glass-panel::before {
@@ -54,9 +54,9 @@
     border-radius: inherit;
     padding: 1px;
     background: radial-gradient(
-      420px circle at var(--card-mx, 50%) var(--card-my, 0%),
-      rgba(125, 211, 252, 0.26),
-      rgba(245, 166, 35, 0.08) 38%,
+      380px circle at var(--card-mx, 50%) var(--card-my, 0%),
+      rgba(125, 211, 252, 0.24),
+      rgba(245, 166, 35, 0.07) 38%,
       transparent 65%
     );
     -webkit-mask:
@@ -65,8 +65,8 @@
     -webkit-mask-composite: xor;
     mask-composite: exclude;
     pointer-events: none;
-    opacity: 0.7;
-    transition: opacity 0.25s ease;
+    opacity: 0.65;
+    transition: opacity 0.22s ease;
   }
 
   .glass-panel:hover {
@@ -83,19 +83,19 @@
       rgba(14, 20, 38, 0.84) 0%,
       rgba(7, 10, 20, 0.80) 100%
     );
-    backdrop-filter: blur(30px) saturate(155%);
-    -webkit-backdrop-filter: blur(30px) saturate(155%);
+    backdrop-filter: blur(20px) saturate(145%);
+    -webkit-backdrop-filter: blur(20px) saturate(145%);
     border: 1px solid rgba(125, 211, 252, 0.16);
     box-shadow:
       inset 0 1px 0 0 rgba(255, 255, 255, 0.18),
-      0 28px 70px -12px rgba(0, 0, 0, 0.85),
-      0 0 40px -10px rgba(56, 189, 248, 0.18);
+      0 24px 60px -12px rgba(0, 0, 0, 0.85),
+      0 0 36px -10px rgba(56, 189, 248, 0.18);
   }
 
   .glass-dock {
-    background: rgba(10, 14, 24, 0.62);
-    backdrop-filter: blur(28px) saturate(155%);
-    -webkit-backdrop-filter: blur(28px) saturate(155%);
+    background: rgba(10, 14, 24, 0.66);
+    backdrop-filter: blur(20px) saturate(145%);
+    -webkit-backdrop-filter: blur(20px) saturate(145%);
     border: 1px solid rgba(255, 255, 255, 0.13);
     box-shadow:
       inset 0 1px 0 0 rgba(255, 255, 255, 0.18),

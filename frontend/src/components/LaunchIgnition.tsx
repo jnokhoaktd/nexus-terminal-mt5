@@ -13,7 +13,7 @@ export function LaunchIgnition({ onComplete }: LaunchIgnitionProps) {
     const timer = window.setTimeout(() => {
       setVisible(false);
       onComplete?.();
-    }, 1500);
+    }, 1100);
     return () => window.clearTimeout(timer);
   }, [onComplete]);
 
@@ -24,7 +24,7 @@ export function LaunchIgnition({ onComplete }: LaunchIgnitionProps) {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     const w = window.innerWidth;
     const h = window.innerHeight;
     canvas.width = Math.floor(w * dpr);
@@ -33,13 +33,13 @@ export function LaunchIgnition({ onComplete }: LaunchIgnitionProps) {
 
     const cx = w / 2;
     const cy = h / 2;
-    const particles = Array.from({ length: 140 }, (_, i) => {
-      const angle = (i / 140) * Math.PI * 2 + Math.random() * 0.4;
-      const dist = Math.max(w, h) * (0.28 + Math.random() * 0.42);
+    const particles = Array.from({ length: 110 }, (_, i) => {
+      const angle = (i / 110) * Math.PI * 2 + Math.random() * 0.4;
+      const dist = Math.max(w, h) * (0.26 + Math.random() * 0.38);
       return {
         angle,
         dist,
-        size: 1 + Math.random() * 2.2,
+        size: 1 + Math.random() * 2.0,
         hue: i % 3 === 0 ? '#38bdf8' : i % 3 === 1 ? '#f5a623' : '#f4f4f6',
       };
     });
@@ -48,7 +48,7 @@ export function LaunchIgnition({ onComplete }: LaunchIgnitionProps) {
     let raf = 0;
 
     const render = (now: number) => {
-      const t = Math.min(1, (now - start) / 1400);
+      const t = Math.min(1, (now - start) / 1020);
       ctx.clearRect(0, 0, w, h);
 
       // Phase 1 (0..0.55): particle implosion into singularity

@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { AiMarketBrainDrawer } from './components/AiMarketBrainDrawer';
 import { CosmicGalaxyScene } from './components/CosmicGalaxyScene';
 import { FloatingDock } from './components/FloatingDock';
@@ -8,6 +8,7 @@ import { SignalToast } from './components/SignalToast';
 import { TopBar } from './components/TopBar';
 import { WebGLErrorBoundary } from './components/WebGLErrorBoundary';
 import { dataFeedManager } from './engine/dataFeedManager';
+import { WorkspaceId } from './engine/types';
 import { useTerminalStore } from './store/useTerminalStore';
 import { JournalWorkspace } from './workspaces/JournalWorkspace';
 import { LiquidityMapWorkspace } from './workspaces/LiquidityMapWorkspace';
@@ -16,8 +17,47 @@ import { OrbitWorkspace } from './workspaces/OrbitWorkspace';
 import { OrderFlowWorkspace } from './workspaces/OrderFlowWorkspace';
 import { OverviewWorkspace } from './workspaces/OverviewWorkspace';
 
+const WORKSPACE_ORDER: WorkspaceId[] = [
+  'overview',
+  'orbit',
+  'orderflow',
+  'liqmap',
+  'macro',
+  'journal',
+];
+
+const PAGE_VARIANTS = {
+  enter: (dir: number) => ({
+    opacity: 0,
+    x: dir * 26,
+    scale: 0.988,
+  }),
+  center: {
+    opacity: 1,
+    x: 0,
+    scale: 1,
+  },
+  exit: (dir: number) => ({
+    opacity: 0,
+    x: -dir * 22,
+    scale: 0.992,
+  }),
+};
+
+const PAGE_TRANSITION = {
+  duration: 0.34,
+  ease: [0.16, 1, 0.3, 1] as const,
+};
+
 export function App() {
   const activeWorkspace = useTerminalStore((s) => s.activeWorkspace);
+  const prevIdxRef = useRef<number>(WORKSPACE_ORDER.indexOf(activeWorkspace));
+  const curIdx = WORKSPACE_ORDER.indexOf(activeWorkspace);
+  const direction = curIdx >= prevIdxRef.current ? 1 : -1;
+
+  useEffect(() => {
+    prevIdxRef.current = curIdx;
+  }, [curIdx]);
 
   useEffect(() => {
     dataFeedManager.start();
@@ -26,27 +66,43 @@ export function App() {
     };
   }, []);
 
-  // Mouse-tracking specular glass border sheen across all .glass-panel cards
+  // rAF-throttled mouse-tracking specular glass border sheen (zero layout thrashing)
   useEffect(() => {
-    const onPointerMove = (e: PointerEvent) => {
+    let pendingEvent: PointerEvent | null = null;
+    let rafId = 0;
+
+    const flush = () => {
+      rafId = 0;
+      const e = pendingEvent;
+      pendingEvent = null;
+      if (!e) return;
       const target = (e.target as HTMLElement | null)?.closest?.('.glass-panel') as HTMLElement | null;
       if (!target) return;
       const rect = target.getBoundingClientRect();
       target.style.setProperty('--card-mx', `${e.clientX - rect.left}px`);
       target.style.setProperty('--card-my', `${e.clientY - rect.top}px`);
     };
+
+    const onPointerMove = (e: PointerEvent) => {
+      pendingEvent = e;
+      if (!rafId) rafId = window.requestAnimationFrame(flush);
+    };
+
     window.addEventListener('pointermove', onPointerMove, { passive: true });
-    return () => window.removeEventListener('pointermove', onPointerMove);
+    return () => {
+      window.removeEventListener('pointermove', onPointerMove);
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
   }, []);
 
   return (
     <div className="relative w-screen h-screen overflow-hidden bg-[#050712] text-[#F4F4F6]">
-      {/* Real Living 3D Deep-Space Galaxy & Volumetric Nebula Backdrop */}
+      {/* Real Living 3D Deep-Space Galaxy & Volumetric Nebula Backdrop (starts at 20% focus mode) */}
       <WebGLErrorBoundary title="Cosmic Galaxy Backdrop">
         <CosmicGalaxyScene />
       </WebGLErrorBoundary>
 
-      {/* 1.5s Cinematic Particle Implosion -> Orbital Ignition Intro (Click to skip) */}
+      {/* Smooth Cinematic Particle Implosion -> Orbital Ignition Intro (Click to skip) */}
       <LaunchIgnition />
 
       <TopBar />
@@ -54,14 +110,17 @@ export function App() {
       <AiMarketBrainDrawer />
 
       <main className="relative z-10 w-full h-full pt-[58px] pb-[74px] px-4 overflow-hidden">
-        <AnimatePresence mode="wait">
+        <AnimatePresence mode="popLayout" custom={direction} initial={false}>
           <motion.div
             key={activeWorkspace}
-            initial={{ opacity: 0, y: 14, scale: 0.988 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -10, scale: 0.992 }}
-            transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-            className="w-full h-full"
+            custom={direction}
+            variants={PAGE_VARIANTS}
+            initial="enter"
+            animate="center"
+            exit="exit"
+            transition={PAGE_TRANSITION}
+            style={{ willChange: 'transform, opacity' }}
+            className="w-full h-full transform-gpu"
           >
             {activeWorkspace === 'overview' && <OverviewWorkspace />}
             {activeWorkspace === 'orbit' && <OrbitWorkspace />}

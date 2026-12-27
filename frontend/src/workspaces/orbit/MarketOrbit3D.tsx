@@ -465,7 +465,7 @@ export function MarketOrbit3D({
 
   return (
     <Canvas
-      dpr={[1, 2]}
+      dpr={[1, 1.5]}
       camera={{ position: [0, 9.8, 16.5], fov: 40, near: 0.1, far: 140 }}
       gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
       className="w-full h-full"
@@ -505,7 +505,7 @@ export function MarketOrbit3D({
       />
 
       <EffectComposer multisampling={0}>
-        <Bloom luminanceThreshold={0.65} mipmapBlur intensity={0.92} radius={0.72} />
+        <Bloom luminanceThreshold={0.65} mipmapBlur levels={4} intensity={0.85} radius={0.65} />
         <Vignette eskil={false} offset={0.22} darkness={0.38} />
       </EffectComposer>
     </Canvas>

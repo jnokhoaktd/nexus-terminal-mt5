@@ -68,6 +68,9 @@ function LiquidityMountains({
     return { solidGeo: sGeo, wireGeo: wGeo };
   }, []);
 
+  const lastBuildKeyRef = useRef<string>('');
+  const rawH = useMemo(() => new Float32Array(COLS * ROWS), []);
+
   useFrame(({ clock }) => {
     if (shaderRef.current) {
       shaderRef.current.uniforms.uTime.value = clock.getElapsedTime();
@@ -75,6 +78,11 @@ function LiquidityMountains({
 
     const histAll = marketBuffers.depthHistory;
     if (histAll.length < 2) return;
+    const latestTs = histAll[histAll.length - 1]?.ts ?? 0;
+    const buildKey = `${latestTs}:${histAll.length}:${depthLevels}:${historyWindow}:${intensity.toFixed(2)}`;
+    if (buildKey === lastBuildKeyRef.current) return;
+    lastBuildKeyRef.current = buildKey;
+
     const hist = histAll.slice(-historyWindow);
 
     let minP = Infinity;
@@ -92,7 +100,6 @@ function LiquidityMountains({
     }
     const span = maxP - minP || 1;
 
-    const rawH = new Float32Array(COLS * ROWS);
     for (let r = 0; r < ROWS; r++) {
       const priceNorm = 1 - r / (ROWS - 1);
       const bucketPrice = minP + priceNorm * span;
@@ -116,7 +123,6 @@ function LiquidityMountains({
       }
     }
 
-    // 1-pass spatial smoothing for sculpted crystal ridges instead of sharp jagged blocks
     const sPos = solidGeo.attributes.position as THREE.BufferAttribute;
     const wPos = wireGeo.attributes.position as THREE.BufferAttribute;
     for (let r = 0; r < ROWS; r++) {
@@ -136,7 +142,6 @@ function LiquidityMountains({
 
     sPos.needsUpdate = true;
     wPos.needsUpdate = true;
-    solidGeo.computeVertexNormals();
 
     const trail = trailRef.current;
     if (trail) {
@@ -207,7 +212,7 @@ export function LiquidityMap3D({
 }) {
   return (
     <Canvas
-      dpr={[1, 2]}
+      dpr={[1, 1.5]}
       camera={{ position: [0, 6.2, 10.6], fov: 38, near: 0.1, far: 90 }}
       gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
       className="w-full h-full"
@@ -228,7 +233,7 @@ export function LiquidityMap3D({
         maxPolarAngle={Math.PI * 0.48}
       />
       <EffectComposer multisampling={0}>
-        <Bloom luminanceThreshold={0.76} mipmapBlur intensity={0.42} radius={0.52} />
+        <Bloom luminanceThreshold={0.76} mipmapBlur levels={4} intensity={0.42} radius={0.52} />
         <Vignette eskil={false} offset={0.24} darkness={0.38} />
       </EffectComposer>
     </Canvas>
