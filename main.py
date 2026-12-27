@@ -655,6 +655,10 @@ from fastapi.responses import FileResponse as _FileResponse
 
 _IND_STORE_PATH = _os.path.join(_os.path.dirname(__file__), "custom_indicators.json")
 
+@app.get("/nexus_web_bridge.js")
+async def serve_nexus_web_bridge_js():
+    return _FileResponse("nexus_web_bridge.js", media_type="application/javascript")
+
 @app.get("/nexus_indicators.js")
 async def serve_nexus_indicators_js():
     return _FileResponse("nexus_indicators.js", media_type="application/javascript")
@@ -744,4 +748,15 @@ async def save_custom_indicators(payload: dict):
 @app.get("/nexus_signal_lab.js")
 async def serve_nexus_signal_lab_js():
     return _FileResponse("nexus_signal_lab.js", media_type="application/javascript")
+
+# === FLOWSTATE COSMIC OBSIDIAN FRONTEND ASSETS ===
+from fastapi.staticfiles import StaticFiles as _StaticFiles
+
+_ASSETS_DIR = _os.path.join(_os.path.dirname(__file__), "assets")
+if _os.path.isdir(_ASSETS_DIR):
+    app.mount("/assets", _StaticFiles(directory=_ASSETS_DIR), name="assets")
+
+@app.get("/legacy")
+async def serve_legacy_ui():
+    return _FileResponse("legacy_terminal.html")
 

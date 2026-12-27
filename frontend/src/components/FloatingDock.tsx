@@ -1,0 +1,82 @@
+import { motion } from 'framer-motion';
+import {
+  Activity,
+  BookOpen,
+  Globe,
+  Layers,
+  LayoutGrid,
+  Orbit,
+} from 'lucide-react';
+import { useEffect } from 'react';
+import { WorkspaceId } from '../engine/types';
+import { useTerminalStore } from '../store/useTerminalStore';
+
+interface DockItem {
+  id: WorkspaceId;
+  label: string;
+  keyHint: string;
+  icon: typeof LayoutGrid;
+}
+
+const DOCK_ITEMS: DockItem[] = [
+  { id: 'overview', label: 'Overview', keyHint: '1', icon: LayoutGrid },
+  { id: 'orbit', label: 'Market Orbit', keyHint: '2', icon: Orbit },
+  { id: 'orderflow', label: 'Order Flow', keyHint: '3', icon: Activity },
+  { id: 'liqmap', label: 'Liq Map', keyHint: '4', icon: Layers },
+  { id: 'macro', label: 'Macro', keyHint: '5', icon: Globe },
+  { id: 'journal', label: 'Journal', keyHint: '6', icon: BookOpen },
+];
+
+export function FloatingDock() {
+  const active = useTerminalStore((s) => s.activeWorkspace);
+  const setWorkspace = useTerminalStore((s) => s.setWorkspace);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
+      ) {
+        return;
+      }
+      const found = DOCK_ITEMS.find((item) => item.keyHint === e.key);
+      if (found) setWorkspace(found.id);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [setWorkspace]);
+
+  return (
+    <nav
+      aria-label="Primary Workspace Navigation"
+      className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 glass-dock rounded-full p-1.5 flex items-center gap-0.5 max-w-[96vw] overflow-x-auto"
+    >
+      {DOCK_ITEMS.map((item) => {
+        const Icon = item.icon;
+        const isActive = active === item.id;
+        return (
+          <button
+            key={item.id}
+            id={`dock-${item.id}`}
+            type="button"
+            onClick={() => setWorkspace(item.id)}
+            className={`relative rounded-full px-3.5 py-2 flex items-center gap-2 text-xs font-medium transition-colors whitespace-nowrap ${
+              isActive ? 'text-[#050608]' : 'text-[#A1A1AA] hover:text-[#F4F4F6]'
+            }`}
+          >
+            {isActive && (
+              <motion.span
+                layoutId="dock-active-pill"
+                transition={{ type: 'spring', stiffness: 260, damping: 28 }}
+                className="absolute inset-0 rounded-full bg-[#F4F4F6] shadow-[0_0_24px_rgba(244,244,246,0.28)]"
+              />
+            )}
+            <Icon className="relative z-10 w-3.5 h-3.5" />
+            <span className="relative z-10 tracking-tight hidden sm:inline">{item.label}</span>
+          </button>
+        );
+      })}
+    </nav>
+  );
+}
