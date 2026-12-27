@@ -1,8 +1,11 @@
-﻿import asyncio
+import asyncio
 import json
 import numpy as np
 from datetime import datetime
-import MetaTrader5 as mt5
+try:
+    import MetaTrader5 as mt5
+except ImportError:
+    from ml_engine.mt5_compat import mt5
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
@@ -12,6 +15,7 @@ from quant_modules.research import run_vector_backtest, kalman_filter_1d, garch_
 from quant_modules.risk import QuantRiskManager
 from quant_modules.trader import AutonomousQuantTrader
 from quant_modules.colab_bridge import ColabDeepQuantBridge, build_footprint_profile
+from ml_engine.inference_service import ml_router, ml_ws_router, websocket_ml_signal_hook
 
 app = FastAPI(title="NEXUS // BLOOMBERG QUANT & COLAB DL TERMINAL")
 
@@ -21,6 +25,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.include_router(ml_router)
+app.include_router(ml_ws_router)
 
 def verify_local_owner(request: Request):
     forwarded = request.headers.get("x-forwarded-for")
@@ -328,6 +335,12 @@ async def websocket_stream(websocket: WebSocket, symbol: str, tf: str):
                 quant_bot.symbol = real_sym
                 quant_bot.timeframe = mt5_tf
             quant_bot.step(cvd=cvd, dl_pred=colab_bridge.last_prediction)
+            ml_signal = await websocket_ml_signal_hook(
+                symbol=real_sym,
+                tf=tf,
+                cvd=cvd,
+                bar_time=latest_candle["time"] if latest_candle else 0,
+            )
 
             pos_list = []
             if positions:
@@ -364,6 +377,7 @@ async def websocket_stream(websocket: WebSocket, symbol: str, tf: str):
                     "dl": colab_bridge.last_prediction,
                     "agent_chat": quant_bot.agent_chat[:25]
                 },
+                "ml_signal": ml_signal,
                 "positions": pos_list
             }
             await websocket.send_text(json.dumps(payload))
