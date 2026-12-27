@@ -730,3 +730,15 @@ async def save_custom_indicators(payload: dict):
     with open(_IND_STORE_PATH, "w", encoding="utf-8") as f:
         _json.dump(payload, f, ensure_ascii=False, indent=2)
     return {"status": "saved"}
+
+# === FLOWSTATE COSMIC OBSIDIAN FRONTEND ASSETS ===
+from fastapi.staticfiles import StaticFiles as _StaticFiles
+
+_ASSETS_DIR = _os.path.join(_os.path.dirname(__file__), "assets")
+if _os.path.isdir(_ASSETS_DIR):
+    app.mount("/assets", _StaticFiles(directory=_ASSETS_DIR), name="assets")
+
+@app.get("/legacy")
+async def serve_legacy_ui():
+    return _FileResponse("legacy_terminal.html")
+
