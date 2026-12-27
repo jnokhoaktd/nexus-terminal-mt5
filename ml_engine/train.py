@@ -26,7 +26,7 @@ from __future__ import annotations
 import json
 import os
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Literal, Optional
 
@@ -45,6 +45,7 @@ from scipy.special import logsumexp
 from sklearn.metrics import f1_score, log_loss, precision_score, roc_auc_score
 
 from ml_engine.features import REGIME_FEATURE_COLUMNS, FeatureConfig, MultiTimeframeFeaturePipeline
+from ml_engine.signal_lab import SignalLab, SignalLabConfig, SignalLabReport
 from ml_engine.validation import (
     PurgedKFold,
     PurgedWalkForwardSplit,
@@ -642,6 +643,8 @@ class TrainingConfig:
     random_state: int = 42
     artifacts_dir: str = "ml_engine/artifacts"
     feature_config: FeatureConfig = field(default_factory=FeatureConfig)
+    enable_signal_lab_gate: bool = True
+    signal_lab_config: Optional[SignalLabConfig] = None
 
 
 @dataclass
@@ -664,6 +667,31 @@ class TrainingResult:
     hmm_filter: GaussianHMMRegimeFilter
     feature_names: list[str]
     regime_feature_names: list[str]
+    approved_signals: list[str] = field(default_factory=list)
+    rejected_signals: list[str] = field(default_factory=list)
+    signal_lab_report: Optional[SignalLabReport] = None
+
+
+def select_gated_signal_features(
+    df_train: pd.DataFrame,
+    feature_config: FeatureConfig,
+    signal_lab_config: Optional[SignalLabConfig] = None,
+    symbol: str = "UNKNOWN",
+) -> tuple[FeatureConfig, SignalLabReport]:
+    """Run Signal Lab strictly on the training slice and gate FeatureConfig.
+
+    Only canonical signals passing OOS walk-forward, BH FDR (q < 0.05),
+    net-of-cost expectancy > 0, and regime stability are appended to
+    ``FeatureConfig.approved_signals``.
+    """
+    report = SignalLab(signal_lab_config).evaluate(
+        df_train,
+        symbol=symbol,
+        timeframe=feature_config.base_tf,
+        data_source="TRAIN_SLICE_GATE",
+    )
+    gated_cfg = replace(feature_config, approved_signals=tuple(report.approved_signals))
+    return gated_cfg, report
 
 
 class ModelTrainer:
@@ -678,9 +706,35 @@ class ModelTrainer:
     ) -> TrainingResult:
         cfg = self.config
         df_m1 = mtf_data["M1"]
-        pipe = MultiTimeframeFeaturePipeline(cfg.feature_config)
+        n_bars = len(df_m1)
+        oos_start_bar = int(n_bars * cfg.train_frac)
+
+        # Run Signal Lab anti-overfitting gate strictly BEFORE oos_start_bar (zero leakage)
+        gated_feature_cfg = cfg.feature_config
+        signal_lab_report: Optional[SignalLabReport] = None
+        approved_signals: list[str] = list(cfg.feature_config.approved_signals)
+        rejected_signals: list[str] = []
+        if cfg.enable_signal_lab_gate and oos_start_bar > 0:
+            gated_feature_cfg, signal_lab_report = select_gated_signal_features(
+                df_m1.iloc[:oos_start_bar],
+                cfg.feature_config,
+                signal_lab_config=cfg.signal_lab_config,
+                symbol=cfg.symbol,
+            )
+            approved_signals = list(signal_lab_report.approved_signals)
+            rejected_signals = list(signal_lab_report.rejected_signals)
+
+        pipe = MultiTimeframeFeaturePipeline(gated_feature_cfg)
         feat_df, atr = pipe.transform(mtf_data, return_atr=True)
         feature_names = list(feat_df.columns)
+        if rejected_signals:
+            leaked = sorted(
+                set(feature_names).intersection({f"sig_{s}" for s in rejected_signals})
+            )
+            if leaked:
+                raise RuntimeError(
+                    f"Signal Lab feature gate violation: rejected signals leaked into training: {leaked}"
+                )
         regime_cols = [c for c in REGIME_FEATURE_COLUMNS if c in feat_df.columns]
         reg_idx = [feature_names.index(c) for c in regime_cols]
 
@@ -1195,8 +1249,14 @@ class ModelTrainer:
                 "poc_bins": cfg.feature_config.poc_bins,
                 "frac_d": cfg.feature_config.frac_d,
                 "frac_max_lags": cfg.feature_config.frac_max_lags,
-                "frac_z_window": cfg.feature_config.frac_z_window,
-                "z_clip": cfg.feature_config.z_clip,
+                "frac_z_window": gated_feature_cfg.frac_z_window,
+                "z_clip": gated_feature_cfg.z_clip,
+                "approved_signals": list(gated_feature_cfg.approved_signals),
+            },
+            "signal_lab_gate": {
+                "enabled": cfg.enable_signal_lab_gate,
+                "approved_signals": approved_signals,
+                "rejected_signals": rejected_signals,
             },
             "cv_comparison": cv_comparison,
             "walk_forward_metrics": walk_forward_metrics,
@@ -1232,4 +1292,7 @@ class ModelTrainer:
             hmm_filter=final_hmm,
             feature_names=feature_names,
             regime_feature_names=regime_cols,
+            approved_signals=approved_signals,
+            rejected_signals=rejected_signals,
+            signal_lab_report=signal_lab_report,
         )

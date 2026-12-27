@@ -63,6 +63,7 @@ class FeatureConfig:
     frac_max_lags: int = 32
     frac_z_window: int = 60
     z_clip: float = 10.0
+    approved_signals: tuple[str, ...] = ()
 
 
 # ---------------------------------------------------------------------------
@@ -639,6 +640,19 @@ class MultiTimeframeFeaturePipeline:
             aligned = _align_htf_strictly_causal(htf_data, decision_times, c, prefix=htf)
             feats.update(aligned)
 
+        # Export ONLY Signal Lab-approved canonical candidate signals (strictly causal)
+        if cfg.approved_signals:
+            from ml_engine.signal_lab import CANONICAL_SIGNAL_NAMES, detect_signal
+
+            unknown = [s for s in cfg.approved_signals if s not in CANONICAL_SIGNAL_NAMES]
+            if unknown:
+                raise ValueError(
+                    f"Unknown canonical signal(s) in FeatureConfig.approved_signals: {unknown}. "
+                    f"Expected subset of {CANONICAL_SIGNAL_NAMES}."
+                )
+            for sig_name in dict.fromkeys(cfg.approved_signals):
+                feats[f"sig_{sig_name}"] = detect_signal(sig_name, df_base).astype(np.float64)
+
         feat_df = pd.DataFrame(feats, index=df_base.index)
         feat_df = feat_df.replace([np.inf, -np.inf], 0.0).fillna(0.0).astype(np.float32)
 
@@ -684,3 +698,58 @@ class MultiTimeframeFeaturePipeline:
 
         row = feats.iloc[[-1]].to_numpy(dtype=np.float32, copy=True)
         return row, float(atr[-1]), last_time
+
+
+def build_gated_feature_frame(
+    data: Union[pd.DataFrame, Sequence[Mapping[str, Any]], Mapping[str, pd.DataFrame]],
+    signal_lab_report: Any = None,
+    approved_signals: Optional[Sequence[str]] = None,
+    run_signal_lab: bool = False,
+    signal_lab_config: Any = None,
+    feature_config: Optional[FeatureConfig] = None,
+) -> tuple[pd.DataFrame, list[str], list[str], Any]:
+    """Build multi-timeframe causal feature frame exporting ONLY approved signals.
+
+    Returns ``(feat_df, approved_signals, rejected_signals, signal_lab_report)``.
+    Rejected signals from the anti-overfitting gate are never exported.
+    """
+    from dataclasses import replace
+
+    from ml_engine.signal_lab import CANONICAL_SIGNAL_NAMES, SignalLab
+
+    base_cfg = feature_config or FeatureConfig()
+    report = signal_lab_report
+
+    if report is None and run_signal_lab:
+        if isinstance(data, Mapping) and not isinstance(data, pd.DataFrame):
+            base_key = (
+                base_cfg.base_tf.upper()
+                if base_cfg.base_tf.upper() in data
+                else ("M1" if "M1" in data else next(iter(data.keys())))
+            )
+            lab_df = normalize_ohlcv_df(data[base_key])
+        else:
+            lab_df = normalize_ohlcv_df(data)
+        report = SignalLab(signal_lab_config).evaluate(lab_df)
+
+    if report is not None:
+        selected = [s for s in report.approved_signals if s in CANONICAL_SIGNAL_NAMES]
+        rejected = list(report.rejected_signals)
+    elif approved_signals is not None:
+        unknown = [s for s in approved_signals if s not in CANONICAL_SIGNAL_NAMES]
+        if unknown:
+            raise ValueError(
+                f"Unknown canonical signal(s) in approved_signals: {unknown}. "
+                f"Expected subset of {CANONICAL_SIGNAL_NAMES}."
+            )
+        selected = list(dict.fromkeys(approved_signals))
+        rejected = [s for s in CANONICAL_SIGNAL_NAMES if s not in selected]
+    else:
+        selected = []
+        rejected = list(CANONICAL_SIGNAL_NAMES)
+
+    gated_cfg = replace(base_cfg, approved_signals=tuple(selected))
+    pipe = MultiTimeframeFeaturePipeline(gated_cfg)
+    feat_df = pipe.transform(data)
+    return feat_df, selected, rejected, report
+

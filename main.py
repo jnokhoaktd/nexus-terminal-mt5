@@ -740,3 +740,8 @@ async def save_custom_indicators(payload: dict):
     with open(_IND_STORE_PATH, "w", encoding="utf-8") as f:
         _json.dump(payload, f, ensure_ascii=False, indent=2)
     return {"status": "saved"}
+
+@app.get("/nexus_signal_lab.js")
+async def serve_nexus_signal_lab_js():
+    return _FileResponse("nexus_signal_lab.js", media_type="application/javascript")
+

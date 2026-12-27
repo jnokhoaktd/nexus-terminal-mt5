@@ -465,6 +465,50 @@ def ml_predict(req: MLPredictRequest) -> MLPredictResponse:
     return inference_service.predict(req)
 
 
+from fastapi import Query as _Query
+
+from ml_engine.api import (
+    evaluate_signal_lab_request as _evaluate_signal_lab_request,
+    mt5_signal_lab_provider as _mt5_signal_lab_provider,
+)
+
+
+@ml_router.get("/signal-lab/{symbol}")
+def ml_signal_lab(
+    symbol: str,
+    tf: str = _Query("M15", description="Timeframe: M1, M5, M15, M30, H1, H4, D1"),
+    bars: int = _Query(2500, ge=400, le=10000, description="Historical bars to analyze"),
+    horizon: str = _Query("1h", description="Primary evaluation horizon: 30m, 1h, 2h, 4h"),
+    n_permutations: int = _Query(
+        1000, ge=1000, le=5000, description="Block-bootstrap permutations per signal"
+    ),
+    spread_bps: float = _Query(1.5, ge=0.0, le=100.0, description="Round-trip spread in bps"),
+    slippage_bps: float = _Query(0.5, ge=0.0, le=50.0, description="One-way slippage in bps"),
+    max_paths: int = _Query(
+        300, ge=10, le=300, description="Max trajectories per signal for Canvas rendering"
+    ),
+    demo_mode: Optional[str] = _Query(
+        None,
+        description=(
+            "Explicit offline synthetic stress test mode ('random_walk' or 'mean_reversion'). "
+            "When omitted, requires real MT5 data."
+        ),
+    ),
+) -> dict[str, Any]:
+    return _evaluate_signal_lab_request(
+        symbol=symbol,
+        tf=tf,
+        bars=bars,
+        horizon=horizon,
+        n_permutations=n_permutations,
+        spread_bps=spread_bps,
+        slippage_bps=slippage_bps,
+        max_paths=max_paths,
+        demo_mode=demo_mode,
+        ohlcv_provider=_mt5_signal_lab_provider,
+    )
+
+
 async def websocket_ml_signal_hook(
     symbol: str,
     tf: str,
