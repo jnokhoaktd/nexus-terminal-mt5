@@ -1,11 +1,51 @@
 import { OrbitControls } from '@react-three/drei';
 import { Canvas, useFrame } from '@react-three/fiber';
+import { Bloom, EffectComposer, Vignette } from '@react-three/postprocessing';
 import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { marketBuffers } from '../../engine/ringBuffer';
 
 const COLS = 44; // time window slices
 const ROWS = 34; // price buckets
+
+const LIQ_VERT = /* glsl */ `
+  varying float vHeight;
+  varying vec2 vUv;
+  void main() {
+    vHeight = position.y;
+    vUv = uv;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+
+const LIQ_FRAG = /* glsl */ `
+  precision highp float;
+  varying float vHeight;
+  varying vec2 vUv;
+  uniform float uTime;
+
+  void main() {
+    float h = clamp(vHeight / 2.6, 0.0, 1.0);
+
+    vec3 baseCol   = vec3(0.04, 0.06, 0.15);
+    vec3 silverCol = vec3(0.28, 0.42, 0.58);
+    vec3 cyanCol   = vec3(0.10, 0.68, 0.86);
+    vec3 whaleCol  = vec3(0.92, 0.62, 0.18);
+
+    vec3 col = mix(baseCol, silverCol, smoothstep(0.02, 0.36, h));
+    col = mix(col, cyanCol, smoothstep(0.32, 0.74, h));
+    col = mix(col, whaleCol, smoothstep(0.74, 1.0, h));
+
+    float band = smoothstep(0.075, 0.015, abs(fract(vHeight * 4.5) - 0.5));
+    col += vec3(0.22, 0.78, 0.96) * band * h * 0.42;
+
+    float shimmer = 0.94 + 0.06 * sin(uTime * 2.2 + vUv.x * 10.0 + vUv.y * 7.0);
+    col *= shimmer;
+
+    float alpha = 0.24 + smoothstep(0.02, 0.65, h) * 0.64;
+    gl_FragColor = vec4(col, alpha);
+  }
+`;
 
 function LiquidityMountains({
   depthLevels,
@@ -17,127 +57,141 @@ function LiquidityMountains({
   intensity: number;
 }) {
   const trailRef = useRef<THREE.InstancedMesh | null>(null);
+  const shaderRef = useRef<THREE.ShaderMaterial | null>(null);
   const dummy = useMemo(() => new THREE.Object3D(), []);
+  const uniforms = useMemo(() => ({ uTime: { value: 0 } }), []);
 
-  const { solidGeo, wireGeo, colors } = useMemo(() => {
-    const sGeo = new THREE.PlaneGeometry(11.5, 7.2, COLS - 1, ROWS - 1);
+  const { solidGeo, wireGeo } = useMemo(() => {
+    const sGeo = new THREE.PlaneGeometry(11.8, 7.4, COLS - 1, ROWS - 1);
     sGeo.rotateX(-Math.PI / 2);
     const wGeo = sGeo.clone();
-    const colArr = new Float32Array(COLS * ROWS * 3);
-    sGeo.setAttribute('color', new THREE.BufferAttribute(colArr, 3));
-    return { solidGeo: sGeo, wireGeo: wGeo, colors: colArr };
+    return { solidGeo: sGeo, wireGeo: wGeo };
   }, []);
 
-  useFrame(() => {
+  useFrame(({ clock }) => {
+    if (shaderRef.current) {
+      shaderRef.current.uniforms.uTime.value = clock.getElapsedTime();
+    }
+
     const histAll = marketBuffers.depthHistory;
     if (histAll.length < 2) return;
     const hist = histAll.slice(-historyWindow);
 
     let minP = Infinity;
     let maxP = -Infinity;
-    let maxSz = 0.001;
+    let maxVol = 0.001;
     for (const f of hist) {
       if (f.minPrice < minP) minP = f.minPrice;
       if (f.maxPrice > maxP) maxP = f.maxPrice;
-      const bLim = f.bids.slice(0, depthLevels);
-      const aLim = f.asks.slice(0, depthLevels);
-      for (const b of bLim) if (b.size > maxSz) maxSz = b.size;
-      for (const a of aLim) if (a.size > maxSz) maxSz = a.size;
+      for (const b of f.bids.slice(0, depthLevels)) {
+        if (b.size > maxVol) maxVol = b.size;
+      }
+      for (const a of f.asks.slice(0, depthLevels)) {
+        if (a.size > maxVol) maxVol = a.size;
+      }
     }
-    const spanP = Math.max(1e-9, maxP - minP);
+    const span = maxP - minP || 1;
 
-    const sPos = solidGeo.attributes.position as THREE.BufferAttribute;
-    const wPos = wireGeo.attributes.position as THREE.BufferAttribute;
-    const colAttr = solidGeo.attributes.color as THREE.BufferAttribute;
-
+    const rawH = new Float32Array(COLS * ROWS);
     for (let r = 0; r < ROWS; r++) {
-      // Price row (0 = high ask, ROWS-1 = low bid)
-      const rowPrice = maxP - (r / (ROWS - 1)) * spanP;
+      const priceNorm = 1 - r / (ROWS - 1);
+      const bucketPrice = minP + priceNorm * span;
+
       for (let c = 0; c < COLS; c++) {
         const idx = r * COLS + c;
-        const hIdx = Math.min(hist.length - 1, Math.floor((c / (COLS - 1)) * (hist.length - 1)));
-        const frame = hist[hIdx];
+        const frameIdx = Math.min(hist.length - 1, Math.floor((c / (COLS - 1)) * hist.length));
+        const frame = hist[frameIdx];
 
-        let accum = 0;
-        let isAsk = rowPrice >= frame.midPrice;
-        const levels = isAsk ? frame.asks.slice(0, depthLevels) : frame.bids.slice(0, depthLevels);
-        const bandwidth = spanP / (ROWS * 0.65);
-
-        for (const lv of levels) {
-          const d = (lv.price - rowPrice) / bandwidth;
-          if (Math.abs(d) < 2.2) {
-            accum += lv.size * Math.exp(-d * d * 0.9);
-          }
+        let vol = 0;
+        const tolerance = span / ROWS;
+        for (const b of frame.bids.slice(0, depthLevels)) {
+          if (Math.abs(b.price - bucketPrice) <= tolerance * 0.9) vol += b.size;
+        }
+        for (const a of frame.asks.slice(0, depthLevels)) {
+          if (Math.abs(a.price - bucketPrice) <= tolerance * 0.9) vol += a.size;
         }
 
-        const norm = Math.min(1, (accum / maxSz) * intensity * 0.72);
-        const y = norm * 2.85;
+        const norm = Math.min(1, (vol / maxVol) * intensity * 0.85);
+        rawH[idx] = Math.pow(norm, 0.82) * 2.45;
+      }
+    }
 
-        sPos.setY(idx, y);
-        wPos.setY(idx, y + 0.015);
-
-        // Volumetric silver/white mountain shading with subtle warm highlight on thickest walls
-        let red = 0.06 + norm * 0.84;
-        let grn = 0.065 + norm * 0.84;
-        let blu = 0.08 + norm * 0.86;
-        if (norm > 0.76) {
-          const hot = (norm - 0.76) / 0.24;
-          red = red * (1 - hot * 0.3) + 0.96 * hot * 0.3;
-          grn = grn * (1 - hot * 0.3) + 0.68 * hot * 0.3;
-          blu = blu * (1 - hot * 0.5) + 0.2 * hot * 0.5;
-        }
-        colors[idx * 3] = red;
-        colors[idx * 3 + 1] = grn;
-        colors[idx * 3 + 2] = blu;
+    // 1-pass spatial smoothing for sculpted crystal ridges instead of sharp jagged blocks
+    const sPos = solidGeo.attributes.position as THREE.BufferAttribute;
+    const wPos = wireGeo.attributes.position as THREE.BufferAttribute;
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        const idx = r * COLS + c;
+        let sum = rawH[idx] * 2;
+        let weight = 2;
+        if (r > 0) { sum += rawH[(r - 1) * COLS + c]; weight += 1; }
+        if (r < ROWS - 1) { sum += rawH[(r + 1) * COLS + c]; weight += 1; }
+        if (c > 0) { sum += rawH[r * COLS + (c - 1)]; weight += 1; }
+        if (c < COLS - 1) { sum += rawH[r * COLS + (c + 1)]; weight += 1; }
+        const h = sum / weight;
+        sPos.setY(idx, h);
+        wPos.setY(idx, h + 0.015);
       }
     }
 
     sPos.needsUpdate = true;
     wPos.needsUpdate = true;
-    colAttr.needsUpdate = true;
     solidGeo.computeVertexNormals();
 
-    // Update glowing live trail of mid-price spheres
-    if (trailRef.current) {
-      for (let i = 0; i < COLS; i++) {
-        const hIdx = Math.min(hist.length - 1, Math.floor((i / (COLS - 1)) * (hist.length - 1)));
-        const frame = hist[hIdx];
-        const x = -5.75 + (i / (COLS - 1)) * 11.5;
-        const z = -3.6 + (1 - (frame.midPrice - minP) / spanP) * 7.2;
-        const isLast = i === COLS - 1;
-        dummy.position.set(x, isLast ? 1.05 : 0.78, z);
-        const s = isLast ? 0.16 : 0.065;
-        dummy.scale.set(s, s, s);
+    const trail = trailRef.current;
+    if (trail) {
+      for (let c = 0; c < COLS; c++) {
+        const frameIdx = Math.min(hist.length - 1, Math.floor((c / (COLS - 1)) * hist.length));
+        const frame = hist[frameIdx];
+        const x = -5.9 + (c / (COLS - 1)) * 11.8;
+        const pNorm = (frame.midPrice - minP) / span;
+        const z = (0.5 - pNorm) * 7.4;
+        const isLast = c === COLS - 1;
+        dummy.position.set(x, isLast ? 0.5 : 0.32, z);
+        dummy.scale.setScalar(isLast ? 1.7 : 0.78);
         dummy.updateMatrix();
-        trailRef.current.setMatrixAt(i, dummy.matrix);
+        trail.setMatrixAt(c, dummy.matrix);
       }
-      trailRef.current.instanceMatrix.needsUpdate = true;
+      trail.instanceMatrix.needsUpdate = true;
     }
   });
 
   return (
-    <group position={[0, -0.8, 0]}>
-      <gridHelper
-        args={[12.5, 18, 'rgba(255,255,255,0.08)', 'rgba(255,255,255,0.025)']}
-        position={[0, -0.02, 0]}
-      />
+    <group position={[0, -1.0, 0]}>
       <mesh geometry={solidGeo}>
-        <meshStandardMaterial
-          vertexColors
-          roughness={0.32}
-          metalness={0.35}
+        <shaderMaterial
+          ref={shaderRef}
+          vertexShader={LIQ_VERT}
+          fragmentShader={LIQ_FRAG}
+          uniforms={uniforms}
           transparent
-          opacity={0.82}
           side={THREE.DoubleSide}
+          depthWrite={false}
         />
       </mesh>
+
       <mesh geometry={wireGeo}>
-        <meshBasicMaterial color="#ffffff" wireframe transparent opacity={0.1} />
+        <meshBasicMaterial
+          color="#38bdf8"
+          wireframe
+          transparent
+          opacity={0.14}
+          blending={THREE.AdditiveBlending}
+          depthWrite={false}
+        />
       </mesh>
+
       <instancedMesh ref={trailRef} args={[undefined, undefined, COLS]}>
-        <sphereGeometry args={[1, 14, 14]} />
-        <meshBasicMaterial color="#F5A623" />
+        <sphereGeometry args={[0.08, 12, 12]} />
+        <meshBasicMaterial color="#fbbf24" toneMapped={false} />
       </instancedMesh>
+
+      <gridHelper
+        args={[12.4, 24, '#22d3ee', '#1e293b']}
+        position={[0, -0.02, 0]}
+        material-opacity={0.2}
+        material-transparent
+      />
     </group>
   );
 }
@@ -154,14 +208,13 @@ export function LiquidityMap3D({
   return (
     <Canvas
       dpr={[1, 2]}
-      camera={{ position: [0, 6.2, 10.6], fov: 38, near: 0.1, far: 80 }}
+      camera={{ position: [0, 6.2, 10.6], fov: 38, near: 0.1, far: 90 }}
       gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
       className="w-full h-full"
     >
-      <fog attach="fog" args={['#050609', 13, 30]} />
-      <ambientLight intensity={0.6} />
-      <directionalLight position={[6, 10, 8]} intensity={1.3} color="#ffffff" />
-      <pointLight position={[-6, 4, -4]} intensity={0.75} color="#f4f4f6" distance={18} />
+      <ambientLight intensity={0.5} />
+      <directionalLight position={[6, 10, 8]} intensity={1.1} color="#e0f2fe" />
+      <pointLight position={[-6, 4, -4]} intensity={0.8} color="#38bdf8" distance={22} />
       <LiquidityMountains
         depthLevels={depthLevels}
         historyWindow={historyWindow}
@@ -174,6 +227,10 @@ export function LiquidityMap3D({
         maxDistance={19}
         maxPolarAngle={Math.PI * 0.48}
       />
+      <EffectComposer multisampling={0}>
+        <Bloom luminanceThreshold={0.76} mipmapBlur intensity={0.42} radius={0.52} />
+        <Vignette eskil={false} offset={0.24} darkness={0.38} />
+      </EffectComposer>
     </Canvas>
   );
 }

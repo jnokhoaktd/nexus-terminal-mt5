@@ -43,6 +43,45 @@ export interface WatchlistEntry {
   volume24h: number;
   sparkline: number[];
   live: boolean;
+  sourceBadge: string;
+  quoteTs: number;
+  offline?: boolean;
+}
+
+export interface ConfluenceFactor {
+  name: string;
+  score: number;
+  detail: string;
+}
+
+export interface ConfluenceBrainData {
+  symbol: string;
+  ts: number;
+  source_badge: string;
+  offline: boolean;
+  regime: string;
+  regime_confidence: number;
+  confluence_score: number;
+  bias: string;
+  spot: number | null;
+  invalidation: number | null;
+  target: number | null;
+  rr_ratio: number | null;
+  atr?: number | null;
+  mtf_structure: Record<string, string>;
+  factors: ConfluenceFactor[];
+  ml: {
+    action: string;
+    prob_long: number;
+    prob_short: number;
+    meta_confidence: number;
+    regime: string;
+    latency_ms: number;
+  } | null;
+  kalman: { fair_value: number; z_score: number } | null;
+  garch_ratio: number | null;
+  sweep_alert?: string | null;
+  thesis: string;
 }
 
 export interface Candle {

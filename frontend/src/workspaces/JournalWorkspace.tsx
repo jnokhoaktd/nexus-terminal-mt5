@@ -1,8 +1,10 @@
+import { Activity, BookOpen } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { SparklineSvg } from '../components/SparklineSvg';
 import { formatUsd } from '../engine/format';
 import { useTerminalStore } from '../store/useTerminalStore';
 import { EquityCurveCanvas } from './journal/EquityCurveCanvas';
+import { SignalLabPanel } from './journal/SignalLabPanel';
 import { TradeReplayDrawer } from './journal/TradeReplayDrawer';
 
 export function JournalWorkspace() {
@@ -10,6 +12,7 @@ export function JournalWorkspace() {
   const selectedDay = useTerminalStore((s) => s.selectedJournalDay);
   const setSelectedDay = useTerminalStore((s) => s.setSelectedJournalDay);
 
+  const [journalTab, setJournalTab] = useState<'journal' | 'signal-lab'>('journal');
   const [showActual, setShowActual] = useState(true);
   const [showNoWorst, setShowNoWorst] = useState(true);
   const [showNoMistakes, setShowNoMistakes] = useState(true);
@@ -92,30 +95,74 @@ export function JournalWorkspace() {
 
   return (
     <div className="w-full h-full flex flex-col gap-3 overflow-hidden">
-      {/* Top KPI Strip */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2.5 shrink-0">
-        {[
-          {
-            label: 'Net PnL',
-            val: formatUsd(metrics.netPnl, true),
-            cls: metrics.netPnl >= 0 ? 'text-[#34D399]' : 'text-[#F87171]',
-          },
-          { label: 'Win Rate', val: `${metrics.winRate.toFixed(1)}%`, cls: 'text-[#F4F4F6]' },
-          { label: 'Profit Factor', val: metrics.profitFactor.toFixed(2), cls: 'text-[#F4F4F6]' },
-          {
-            label: 'Expectancy',
-            val: formatUsd(metrics.expectancy, true),
-            cls: metrics.expectancy >= 0 ? 'text-[#F4F4F6]' : 'text-[#F87171]',
-          },
-          { label: 'Max Drawdown', val: formatUsd(-metrics.maxDD), cls: 'text-[#F5A623]' },
-          { label: 'Total Trades', val: String(metrics.count), cls: 'text-[#F4F4F6]' },
-        ].map((k) => (
-          <div key={k.label} className="glass-panel rounded-2xl px-3.5 py-2.5">
-            <div className="text-[9px] uppercase tracking-[0.14em] text-[#71717A]">{k.label}</div>
-            <div className={`mono-num text-base font-medium mt-0.5 ${k.cls}`}>{k.val}</div>
-          </div>
-        ))}
+      {/* Workspace Sub-Mode Bar: Trading Journal + What-If Simulator vs AI Signal Lab Spaghetti Chart */}
+      <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div className="flex items-center gap-1 p-1 rounded-full glass-panel">
+          <button
+            type="button"
+            id="journal-tab-ledger"
+            onClick={() => setJournalTab('journal')}
+            className={`px-3.5 py-1.5 rounded-full text-[11px] font-medium flex items-center gap-1.5 transition-colors ${
+              journalTab === 'journal'
+                ? 'bg-[#F4F4F6] text-[#050608]'
+                : 'text-[#A1A1AA] hover:text-white'
+            }`}
+          >
+            <BookOpen className="w-3.5 h-3.5" />
+            Trading Journal & What-If
+          </button>
+          <button
+            type="button"
+            id="journal-tab-signal-lab"
+            onClick={() => setJournalTab('signal-lab')}
+            className={`px-3.5 py-1.5 rounded-full text-[11px] font-medium flex items-center gap-1.5 transition-colors ${
+              journalTab === 'signal-lab'
+                ? 'bg-[#F4F4F6] text-[#050608]'
+                : 'text-[#A1A1AA] hover:text-white'
+            }`}
+          >
+            <Activity className="w-3.5 h-3.5" />
+            Signal Lab · Spaghetti Chart
+          </button>
+        </div>
+
+        <span className="hidden md:inline text-[10px] font-mono text-[#71717A] uppercase tracking-[0.14em]">
+          {journalTab === 'journal'
+            ? 'MT5 Sync · Equity Simulator · Spring Replay'
+            : 'Purged OOS Event-Study · 1,000 Permutations · BH-FDR Gate'}
+        </span>
       </div>
+
+      {journalTab === 'signal-lab' ? (
+        <div className="flex-1 min-h-0 overflow-hidden">
+          <SignalLabPanel />
+        </div>
+      ) : (
+        <>
+          {/* Top KPI Strip */}
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2.5 shrink-0">
+            {[
+              {
+                label: 'Net PnL',
+                val: formatUsd(metrics.netPnl, true),
+                cls: metrics.netPnl >= 0 ? 'text-[#34D399]' : 'text-[#F87171]',
+              },
+              { label: 'Win Rate', val: `${metrics.winRate.toFixed(1)}%`, cls: 'text-[#F4F4F6]' },
+              { label: 'Profit Factor', val: metrics.profitFactor.toFixed(2), cls: 'text-[#F4F4F6]' },
+              {
+                label: 'Expectancy',
+                val: formatUsd(metrics.expectancy, true),
+                cls: metrics.expectancy >= 0 ? 'text-[#F4F4F6]' : 'text-[#F87171]',
+              },
+              { label: 'Max Drawdown', val: formatUsd(-metrics.maxDD), cls: 'text-[#F5A623]' },
+              { label: 'Total Trades', val: String(metrics.count), cls: 'text-[#F4F4F6]' },
+            ].map((k) => (
+              <div key={k.label} className="glass-panel rounded-2xl px-3.5 py-2.5">
+                <div className="text-[9px] uppercase tracking-[0.14em] text-[#71717A]">{k.label}</div>
+                <div className={`mono-num text-base font-medium mt-0.5 ${k.cls}`}>{k.val}</div>
+              </div>
+            ))}
+          </div>
 
       {/* Main Split: Equity Simulator + Monthly PnL Calendar */}
       <div className="flex-1 min-h-0 grid grid-cols-1 xl:grid-cols-[1.15fr_1fr] gap-3 overflow-hidden">
@@ -315,8 +362,10 @@ export function JournalWorkspace() {
         </section>
       </div>
 
-      {/* Spring-Animated Trade Replay Drawer */}
-      <TradeReplayDrawer trade={activeTrade} onClose={() => setActiveTradeId(null)} />
+          {/* Spring-Animated Trade Replay Drawer */}
+          <TradeReplayDrawer trade={activeTrade} onClose={() => setActiveTradeId(null)} />
+        </>
+      )}
     </div>
   );
 }

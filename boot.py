@@ -1,49 +1,62 @@
-﻿import os
-import sys
-import time
+import os
 import socket
 import subprocess
+import sys
+import time
 import webbrowser
 
-os.chdir(r"D:\mt5-web-terminal")
+ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
+os.chdir(ROOT_DIR)
 
-def is_port_open(port=8000):
+HOST = os.environ.get("HUB_HOST", "127.0.0.1")
+PORT = int(os.environ.get("HUB_PORT", "8000"))
+
+
+def is_port_open(port: int = PORT) -> bool:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
         s.settimeout(0.3)
-        return s.connect_ex(("127.0.0.1", port)) == 0
+        return s.connect_ex((HOST, port)) == 0
 
-def open_app_window(url):
-    # Tìm Edge hoặc Chrome để mở chế độ App không thanh địa chỉ
-    browsers = [
-        r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
-        r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
-        r"C:\Program Files\Google\Chrome\Application\chrome.exe",
-        r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
-    ]
-    for b in browsers:
-        if os.path.exists(b):
-            subprocess.Popen([b, f"--app={url}"])
-            return
+
+def open_app_window(url: str) -> None:
+    if sys.platform == "win32":
+        browsers = [
+            r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+            r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+            r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+            r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
+        ]
+        for b in browsers:
+            if os.path.exists(b):
+                subprocess.Popen([b, f"--app={url}"])
+                return
     webbrowser.open(url)
 
-if not is_port_open(8000):
-    # Khởi chạy Uvicorn chạy ngầm (ẩn cửa sổ console bằng CREATE_NO_WINDOW)
-    CREATE_NO_WINDOW = 0x08000000
-    log_file = open("server_error.log", "w", encoding="utf-8")
-    subprocess.Popen(
-        [sys.executable, "-m", "uvicorn", "main:app", "--host", "127.0.0.1", "--port", "8000"],
-        stdout=log_file,
-        stderr=log_file,
-        creationflags=CREATE_NO_WINDOW
-    )
-    # Đợi tối đa 10 giây cho tới khi server mở cổng 8000 thành công
-    for _ in range(30):
-        if is_port_open(8000):
-            break
-        time.sleep(0.3)
 
-if is_port_open(8000):
-    open_app_window("http://127.0.0.1:8000")
-else:
-    # Nếu lỗi thật sự, mở file log lên cho người dùng thấy ngay nguyên nhân
-    os.startfile("server_error.log")
+def main() -> None:
+    if not is_port_open(PORT):
+        log_file = open(os.path.join(ROOT_DIR, "server_error.log"), "w", encoding="utf-8")
+        kwargs: dict = {"stdout": log_file, "stderr": log_file}
+        if sys.platform == "win32":
+            kwargs["creationflags"] = 0x08000000  # CREATE_NO_WINDOW
+        subprocess.Popen(
+            [sys.executable, "-m", "uvicorn", "main:app", "--host", HOST, "--port", str(PORT)],
+            **kwargs,
+        )
+        for _ in range(40):
+            if is_port_open(PORT):
+                break
+            time.sleep(0.3)
+
+    url = f"http://{HOST}:{PORT}"
+    if is_port_open(PORT):
+        open_app_window(url)
+    elif sys.platform == "win32":
+        os.startfile(os.path.join(ROOT_DIR, "server_error.log"))
+    else:
+        print(f"[NEXUS] Failed to start server on {url}. Check server_error.log.", file=sys.stderr)
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

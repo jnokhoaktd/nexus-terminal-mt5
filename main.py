@@ -1,19 +1,74 @@
 import asyncio
+import contextlib
 import json
-import numpy as np
+from collections.abc import AsyncIterator
 from datetime import datetime
-import MetaTrader5 as mt5
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException, Request
+from typing import Any
+
+import numpy as np
+try:
+    import MetaTrader5 as mt5
+except ImportError:
+    from ml_engine.mt5_compat import mt5
+from fastapi import FastAPI, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
-from quant_modules.research import run_vector_backtest, kalman_filter_1d, garch_1_1_volatility
-from quant_modules.risk import QuantRiskManager
-from quant_modules.trader import AutonomousQuantTrader
+from ml_engine.inference_service import (
+    inference_service,
+    ml_router,
+    ml_ws_router,
+    websocket_ml_signal_hook,
+)
 from quant_modules.colab_bridge import ColabDeepQuantBridge, build_footprint_profile
+from quant_modules.research import garch_1_1_volatility, kalman_filter_1d, run_vector_backtest
+from quant_modules.risk import QuantRiskManager
+from quant_modules.sources.calendar import calendar_service
+from quant_modules.sources.config import settings as hub_settings
+from quant_modules.sources.confluence import compute_confluence_brain
+from quant_modules.sources.live_quotes import live_quote_service
+from quant_modules.sources.marketcap import marketcap_service
+from quant_modules.sources.models import (
+    CalendarResponse,
+    Journal,
+    LevelsResponse,
+    MarketOverview,
+    TestAlertResponse,
+    WebhookAck,
+)
+from quant_modules.sources.mt5_bridge import StreamState, bridge as mt5_bridge
+from quant_modules.sources.tradingview import extract_json_payload, signal_hub
+from quant_modules.sources.util import now_ms, run_until_disconnect
+from quant_modules.trader import AutonomousQuantTrader
 
-app = FastAPI(title="NEXUS // BLOOMBERG QUANT & COLAB DL TERMINAL")
+
+@contextlib.asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    warmup_task: asyncio.Task[None] | None = None
+    if hub_settings.warmup:
+        async def _warm() -> None:
+            with contextlib.suppress(Exception):
+                await asyncio.gather(
+                    marketcap_service.get_overview(30),
+                    calendar_service.get_calendar(),
+                )
+
+        warmup_task = asyncio.create_task(_warm())
+    try:
+        yield
+    finally:
+        if warmup_task and not warmup_task.done():
+            warmup_task.cancel()
+            with contextlib.suppress(asyncio.CancelledError, Exception):
+                await warmup_task
+
+
+app = FastAPI(
+    title="NEXUS // UNIFIED QUANT, AI ML & 4-SOURCE TERMINAL",
+    version="2.0.0",
+    lifespan=lifespan,
+)
 
 app.add_middleware(
     CORSMiddleware,
@@ -21,6 +76,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.include_router(ml_router)
+app.include_router(ml_ws_router)
 
 def verify_local_owner(request: Request):
     forwarded = request.headers.get("x-forwarded-for")
@@ -328,6 +386,12 @@ async def websocket_stream(websocket: WebSocket, symbol: str, tf: str):
                 quant_bot.symbol = real_sym
                 quant_bot.timeframe = mt5_tf
             quant_bot.step(cvd=cvd, dl_pred=colab_bridge.last_prediction)
+            ml_signal = await websocket_ml_signal_hook(
+                symbol=real_sym,
+                tf=tf,
+                cvd=cvd,
+                bar_time=latest_candle["time"] if latest_candle else 0,
+            )
 
             pos_list = []
             if positions:
@@ -364,6 +428,7 @@ async def websocket_stream(websocket: WebSocket, symbol: str, tf: str):
                     "dl": colab_bridge.last_prediction,
                     "agent_chat": quant_bot.agent_chat[:25]
                 },
+                "ml_signal": ml_signal,
                 "positions": pos_list
             }
             await websocket.send_text(json.dumps(payload))
@@ -547,111 +612,189 @@ async def export_quant_research_csv():
 
 @app.get("/api/terminal/telemetry")
 async def get_terminal_telemetry():
-    return {"status": "ONLINE", "mt5_connected": bool(mt5.terminal_info()), "colab_url": get_colab_url()}
-
-# === NEXUS STUDIO MTF & CUSTOM INDICATORS ===
-import json as _json
-import os as _os
-
-_IND_STORE_PATH = _os.path.join(_os.path.dirname(__file__), "custom_indicators.json")
-
-@app.get("/api/mt5/multi_tf")
-async def get_mt5_multi_tf(symbol: str = "AUTO", count: int = 400):
-    if not mt5.terminal_info():
-        mt5.initialize()
-    if not mt5.terminal_info():
-        return {"status": "NO_MT5", "data": {}}
-
-    resolved = None
-    cands = []
-    if symbol and symbol not in ("AUTO", "SYNCING...", "NO REAL DATA"):
-        cands.append(symbol)
-    for d_sym in ["XAUUSD", "XAUUSDm", "GOLD", "BTCUSD", "BTCUSDm", "EURUSD", "EURUSDm"]:
-        if d_sym not in cands:
-            cands.append(d_sym)
-    for s in (mt5.symbols_get() or []):
-        if s.visible and s.name not in cands:
-            cands.append(s.name)
-
-    for cand in cands[:20]:
-        mt5.symbol_select(cand, True)
-        test_r = mt5.copy_rates_from_pos(cand, mt5.TIMEFRAME_M5, 0, 50)
-        if test_r is not None and len(test_r) >= 20:
-            resolved = cand
-            break
-
-    if not resolved:
-        return {"status": "NO_SYMBOL", "data": {}}
-
-    tf_map = {
-        "M1": mt5.TIMEFRAME_M1,
-        "M5": mt5.TIMEFRAME_M5,
-        "M15": mt5.TIMEFRAME_M15,
-        "M30": mt5.TIMEFRAME_M30,
-        "H1": mt5.TIMEFRAME_H1,
-        "H4": mt5.TIMEFRAME_H4,
-        "D1": mt5.TIMEFRAME_D1,
+    return {
+        "status": "ONLINE",
+        "mt5_connected": bool(mt5.terminal_info()),
+        "colab_url": get_colab_url(),
+        "ml_models": sorted(inference_service.bundles.keys()),
     }
-    out = {}
-    for label, tf_const in tf_map.items():
-        bars = mt5.copy_rates_from_pos(resolved, tf_const, 0, count)
-        if bars is not None and len(bars) > 0:
-            out[label] = [
-                {
-                    "time": int(b["time"]),
-                    "open": float(b["open"]),
-                    "high": float(b["high"]),
-                    "low": float(b["low"]),
-                    "close": float(b["close"]),
-                    "volume": float(b["tick_volume"])
-                }
-                for b in bars
-            ]
-        else:
-            out[label] = []
 
-    info = mt5.symbol_info(resolved)
-    digits = info.digits if info else 2
-    return {"status": "OK", "symbol": resolved, "digits": digits, "data": out}
 
-@app.get("/api/indicators/custom")
-async def load_custom_indicators():
-    if _os.path.exists(_IND_STORE_PATH):
-        with open(_IND_STORE_PATH, "r", encoding="utf-8") as f:
-            return _json.load(f)
-    return {"active_config": {}, "custom_scripts": []}
+# === UNIFIED 4-SOURCE LIVE DATA HUB (MT5 + TRADINGVIEW + CMC + CALENDAR) ===
 
-@app.post("/api/indicators/custom")
-async def save_custom_indicators(payload: dict):
-    with open(_IND_STORE_PATH, "w", encoding="utf-8") as f:
-        _json.dump(payload, f, ensure_ascii=False, indent=2)
-    return {"status": "saved"}
+@app.get("/api/health")
+async def api_health() -> dict[str, Any]:
+    mt5_status = await mt5_bridge.probe()
+    return {
+        "status": "ok",
+        "version": "2.0.0",
+        "ts": now_ms(),
+        "sources": {
+            "mt5": mt5_status,
+            "tradingview": signal_hub.health(),
+            "marketcap": marketcap_service.health(),
+            "binance": {
+                "state": "client-direct",
+                "detail": "wss://fstream.binance.com/stream",
+            },
+            "ml_engine": {
+                "state": "live" if inference_service.bundles else "standby",
+                "models": sorted(inference_service.bundles.keys()),
+            },
+        },
+    }
 
-from fastapi.responses import FileResponse as _FileResponse
-@app.get("/nexus_studio.js")
-async def serve_nexus_studio_js():
-    return _FileResponse("nexus_studio.js", media_type="application/javascript")
 
+@app.websocket("/ws/mt5/{symbol}")
+async def ws_mt5_stream(websocket: WebSocket, symbol: str, tf: str = "M1") -> None:
+    await websocket.accept()
+    state = StreamState(
+        symbol=symbol.strip().upper() or "XAUUSD",
+        timeframe=tf.strip().upper() or "M1",
+    )
+
+    async def producer() -> None:
+        while True:
+            tick = await mt5_bridge.next_tick(state)
+            await websocket.send_json(tick.model_dump())
+            interval = 1.0 / max(1.0, min(hub_settings.mt5_stream_hz, 20.0))
+            await asyncio.sleep(interval)
+
+    await run_until_disconnect(websocket, producer)
+
+
+@app.get("/api/mt5/journal", response_model=Journal)
+async def api_mt5_journal(days: int = Query(default=120, ge=1, le=3650)) -> Journal:
+    return await mt5_bridge.journal(days)
+
+
+@app.post("/webhook/tradingview", response_model=WebhookAck)
+async def webhook_tradingview(request: Request) -> WebhookAck:
+    raw = await request.body()
+    payload = extract_json_payload(raw)
+    level = signal_hub.parse_and_validate(payload, source="tradingview")
+    await signal_hub.publish(level)
+    return WebhookAck(ok=True, level=level)
+
+
+@app.get("/api/signals/levels", response_model=LevelsResponse)
+async def api_signals_levels(symbol: str | None = Query(default=None)) -> LevelsResponse:
+    return LevelsResponse(levels=signal_hub.list_levels(symbol))
+
+
+@app.post("/api/signals/test", response_model=TestAlertResponse)
+async def api_signals_test(
+    symbol: str = Query(default="BTCUSDT"),
+    price: float | None = Query(default=None),
+) -> TestAlertResponse:
+    norm, anchor, levels = await signal_hub.emit_test_levels(symbol=symbol, price=price)
+    return TestAlertResponse(ok=True, symbol=norm, anchor_price=anchor, levels=levels)
+
+
+class LegacyTestAlertRequest(BaseModel):
+    symbol: str = "BTCUSDT"
+    price: float | None = None
+    level_type: str | None = None
+    note: str = ""
+
+
+@app.post("/api/tradingview/test-alert")
+async def api_tradingview_test_alert(req: LegacyTestAlertRequest) -> dict[str, Any]:
+    if req.price is not None and req.price > 0 and req.level_type:
+        level = signal_hub.parse_and_validate(
+            {
+                "symbol": req.symbol,
+                "price": req.price,
+                "type": req.level_type,
+                "note": req.note or f"Test {req.level_type} alert",
+                "timeframe": "1m",
+            },
+            source="test",
+        )
+        await signal_hub.publish(level)
+        return {"ok": True, "symbol": level.symbol, "levels": [level.model_dump()]}
+    norm, anchor, levels = await signal_hub.emit_test_levels(symbol=req.symbol, price=req.price)
+    return {
+        "ok": True,
+        "symbol": norm,
+        "anchor_price": anchor,
+        "levels": [lvl.model_dump() for lvl in levels],
+    }
+
+
+@app.websocket("/ws/signals")
+async def ws_signals(websocket: WebSocket) -> None:
+    await signal_hub.serve_ws(websocket)
+
+
+@app.get("/api/marketcap/overview")
+async def api_marketcap_overview(limit: int = Query(default=30, ge=1, le=100)) -> dict[str, Any]:
+    overview: MarketOverview = await marketcap_service.get_overview(limit=limit)
+    return overview.model_dump(by_alias=True)
+
+
+@app.get("/api/calendar/economic", response_model=CalendarResponse)
+async def api_economic_calendar() -> CalendarResponse:
+    return await calendar_service.get_calendar()
+
+
+@app.get("/api/quotes/live")
+async def api_live_quotes(symbols: str | None = Query(default=None)) -> dict[str, Any]:
+    sym_list = [s.strip().upper() for s in symbols.split(",") if s.strip()] if symbols else None
+    return await live_quote_service.get_all_quotes(sym_list)
+
+
+@app.get("/api/quotes/klines/{symbol}")
+async def api_live_klines(
+    symbol: str,
+    limit: int = Query(default=120, ge=20, le=500),
+) -> dict[str, Any]:
+    return await live_quote_service.get_klines(symbol, limit=limit)
+
+
+@app.get("/api/quant/confluence/{symbol}")
+async def api_quant_confluence(symbol: str) -> dict[str, Any]:
+    return await compute_confluence_brain(symbol)
+
+
+@app.websocket("/ws/market/{symbol}")
+async def ws_live_market(websocket: WebSocket, symbol: str) -> None:
+    """Real-time unified market tick stream (MT5 -> Binance -> OKX -> PAXG -> Yahoo)."""
+    await websocket.accept()
+    sym = symbol.strip().upper() or "BTCUSDT"
+
+    async def producer() -> None:
+        while True:
+            quote = await live_quote_service.get_quote(sym)
+            await websocket.send_json({"type": "market_quote", **quote})
+            await asyncio.sleep(1.5)
+
+    await run_until_disconnect(websocket, producer)
 
 
 # === NEXUS STUDIO MTF & MODULAR INDICATORS ===
 import json as _json
 import os as _os
 from fastapi.responses import FileResponse as _FileResponse
+from fastapi.staticfiles import StaticFiles as _StaticFiles
 
 _IND_STORE_PATH = _os.path.join(_os.path.dirname(__file__), "custom_indicators.json")
+
 
 @app.get("/nexus_web_bridge.js")
 async def serve_nexus_web_bridge_js():
     return _FileResponse("nexus_web_bridge.js", media_type="application/javascript")
 
+
 @app.get("/nexus_indicators.js")
 async def serve_nexus_indicators_js():
     return _FileResponse("nexus_indicators.js", media_type="application/javascript")
 
+
 @app.get("/nexus_studio.js")
 async def serve_nexus_studio_js():
     return _FileResponse("nexus_studio.js", media_type="application/javascript")
+
 
 @app.get("/api/mt5/multi_tf")
 async def get_mt5_multi_tf(symbol: str = "AUTO", count: int = 1500):
@@ -702,7 +845,7 @@ async def get_mt5_multi_tf(symbol: str = "AUTO", count: int = 1500):
                         "high": float(b["high"]),
                         "low": float(b["low"]),
                         "close": float(b["close"]),
-                        "volume": float(b["tick_volume"])
+                        "volume": float(b["tick_volume"]),
                     }
                     for b in bars
                 ]
@@ -715,6 +858,7 @@ async def get_mt5_multi_tf(symbol: str = "AUTO", count: int = 1500):
     except Exception as exc:
         return {"status": "ERROR", "detail": str(exc), "data": {}}
 
+
 @app.get("/api/indicators/custom")
 async def load_custom_indicators():
     if _os.path.exists(_IND_STORE_PATH):
@@ -725,20 +869,22 @@ async def load_custom_indicators():
             pass
     return {"states": {}, "v14_config": {}, "custom_list": []}
 
+
 @app.post("/api/indicators/custom")
 async def save_custom_indicators(payload: dict):
     with open(_IND_STORE_PATH, "w", encoding="utf-8") as f:
         _json.dump(payload, f, ensure_ascii=False, indent=2)
     return {"status": "saved"}
 
-# === FLOWSTATE COSMIC OBSIDIAN FRONTEND ASSETS ===
-from fastapi.staticfiles import StaticFiles as _StaticFiles
 
+# === FLOWSTATE COSMIC OBSIDIAN FRONTEND ASSETS ===
 _ASSETS_DIR = _os.path.join(_os.path.dirname(__file__), "assets")
 if _os.path.isdir(_ASSETS_DIR):
     app.mount("/assets", _StaticFiles(directory=_ASSETS_DIR), name="assets")
 
+
 @app.get("/legacy")
 async def serve_legacy_ui():
     return _FileResponse("legacy_terminal.html")
+
 

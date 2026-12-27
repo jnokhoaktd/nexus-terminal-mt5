@@ -1,4 +1,7 @@
-﻿import MetaTrader5 as mt5
+try:
+    import MetaTrader5 as mt5
+except ImportError:
+    from ml_engine.mt5_compat import mt5
 
 class QuantRiskManager:
     def __init__(self):

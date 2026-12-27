@@ -1,7 +1,6 @@
 import { create } from 'zustand';
 import {
   buildEconomicEvents,
-  DEFAULT_CMC_LISTINGS,
   DEFAULT_MACRO_METRICS,
   SYMBOL_MAP,
   SYMBOLS,
@@ -9,6 +8,7 @@ import {
 import { buildSeedJournalTrades, generatePaperReplay } from '../engine/journalSeed';
 import { marketBuffers } from '../engine/ringBuffer';
 import {
+  ConfluenceBrainData,
   ConnectionHealth,
   DataMode,
   EconomicEvent,
@@ -30,24 +30,19 @@ const STORAGE_KEY_POSITIONS = 'flowstate_paper_positions_v1';
 
 function buildInitialWatchlist(): Record<string, WatchlistEntry> {
   const out: Record<string, WatchlistEntry> = {};
-  SYMBOLS.forEach((meta, idx) => {
-    const base = meta.basePrice;
-    const sparkline: number[] = [];
-    let p = base * (1 - 0.006 + (idx % 3) * 0.003);
-    for (let i = 0; i < 16; i++) {
-      p = p + Math.sin(i * 0.55 + idx) * base * 0.0018 + (i > 8 ? base * 0.0004 : -base * 0.0001);
-      sparkline.push(Number(p.toFixed(meta.priceDecimals)));
-    }
-    const changePct = ((sparkline[sparkline.length - 1] - sparkline[0]) / sparkline[0]) * 100;
+  SYMBOLS.forEach((meta) => {
     out[meta.id] = {
       meta,
-      price: sparkline[sparkline.length - 1],
-      changePct24h: Number(changePct.toFixed(2)),
-      high24h: Number((base * 1.018).toFixed(meta.priceDecimals)),
-      low24h: Number((base * 0.984).toFixed(meta.priceDecimals)),
-      volume24h: meta.volume24hUsd ?? base * 42_000,
-      sparkline,
+      price: 0,
+      changePct24h: 0,
+      high24h: 0,
+      low24h: 0,
+      volume24h: 0,
+      sparkline: [],
       live: false,
+      sourceBadge: 'SYNCING LIVE...',
+      quoteTs: 0,
+      offline: false,
     };
   });
   return out;
@@ -95,54 +90,24 @@ function persistPositions(positions: PaperPosition[]): void {
   }
 }
 
-function buildInitialSignals(): TVSignal[] {
-  const btc = SYMBOL_MAP.BTCUSDT.basePrice;
-  const now = Date.now();
-  return [
-    {
-      id: 'tv-seed-1',
-      symbol: 'BTCUSDT',
-      event: 'GAMMA_WALL',
-      price: Number((btc * 1.0038).toFixed(1)),
-      levelType: 'CALL_WALL',
-      message: 'Major dealer call wall concentration overhead.',
-      timestamp: now - 14 * 60_000,
-      source: 'webhook',
-    },
-    {
-      id: 'tv-seed-2',
-      symbol: 'BTCUSDT',
-      event: 'GAMMA_WALL',
-      price: Number((btc * 0.9964).toFixed(1)),
-      levelType: 'PUT_WALL',
-      message: 'Strong passive put wall cushioning downside.',
-      timestamp: now - 9 * 60_000,
-      source: 'webhook',
-    },
-    {
-      id: 'tv-seed-3',
-      symbol: 'BTCUSDT',
-      event: 'PINE_SETUP',
-      price: Number((btc * 1.0005).toFixed(1)),
-      levelType: 'POC',
-      message: 'Session Point of Control absorption trigger.',
-      timestamp: now - 4 * 60_000,
-      source: 'webhook',
-    },
-  ];
-}
-
 export interface TerminalState {
   activeWorkspace: WorkspaceId;
   activeSymbol: string;
   dataMode: DataMode;
   surfaceMode: SurfaceMode;
+  galaxyIntensity: number;
+  brainOpen: boolean;
+  confluenceBrain: ConfluenceBrainData | null;
+  accountEquity: number;
   health: ConnectionHealth;
   watchlist: Record<string, WatchlistEntry>;
   livePrice: number;
   liveBid: number;
   liveAsk: number;
   liveSpread: number;
+  activeSourceBadge: string;
+  activeQuoteTs: number;
+  activeOffline: boolean;
   sessionStats: SessionStats;
   tvSignals: TVSignal[];
   latestToast: TVSignal | null;
@@ -157,6 +122,11 @@ export interface TerminalState {
   selectSymbol: (sym: string) => void;
   setDataMode: (m: DataMode) => void;
   setSurfaceMode: (m: SurfaceMode) => void;
+  setGalaxyIntensity: (v: number) => void;
+  setBrainOpen: (v: boolean) => void;
+  setConfluenceBrain: (data: ConfluenceBrainData | null) => void;
+  setAccountEquity: (eq: number) => void;
+  setActiveQuoteMeta: (badge: string, ts: number, offline: boolean) => void;
   updateHealth: (partial: Partial<ConnectionHealth>) => void;
   updateWatchlistTicker: (sym: string, update: Partial<WatchlistEntry>) => void;
   syncMarketSnapshot: (snapshot: {
@@ -166,10 +136,12 @@ export interface TerminalState {
     spread: number;
     stats: SessionStats;
   }) => void;
-  addTVSignal: (sig: TVSignal) => void;
+  addTVSignal: (sig: TVSignal, silent?: boolean) => void;
   dismissToast: () => void;
   triggerTestTVSignal: (customSymbol?: string) => TVSignal;
   setMacroData: (metrics: GlobalMacroMetrics, coins: MarketCapCoin[]) => void;
+  setEconomicEvents: (events: EconomicEvent[]) => void;
+  mergeMt5JournalTrades: (trades: JournalTrade[]) => void;
   placePaperOrder: (side: 'LONG' | 'SHORT', qty: number, setup?: string) => void;
   closePaperPosition: (id: string) => void;
   toggleTradeMistakeTag: (tradeId: string, tag: MistakeTag) => void;
@@ -182,33 +154,40 @@ export const useTerminalStore = create<TerminalState>((set, get) => ({
   activeSymbol: 'BTCUSDT',
   dataMode: 'hybrid',
   surfaceMode: 'volatility',
+  galaxyIntensity: 0.88,
+  brainOpen: false,
+  confluenceBrain: null,
+  accountEquity: 50_000,
   health: {
-    binance: { status: 'CONNECTING', latencyMs: 0, venue: 'FUTURES' },
-    mt5: { status: 'STANDBY', detail: 'Simulation ready' },
-    tvWebhook: { status: 'READY', count: 3 },
-    cmc: { status: 'CACHED', source: 'CACHE' },
+    binance: { status: 'CONNECTING', latencyMs: 0, venue: 'LIVE' },
+    mt5: { status: 'STANDBY', detail: 'Probing MT5 & Live Proxy...' },
+    tvWebhook: { status: 'READY', count: 0 },
+    cmc: { status: 'CACHED', source: 'SYNCING' },
   },
   watchlist: buildInitialWatchlist(),
-  livePrice: SYMBOL_MAP.BTCUSDT.basePrice,
-  liveBid: SYMBOL_MAP.BTCUSDT.basePrice - 0.5,
-  liveAsk: SYMBOL_MAP.BTCUSDT.basePrice + 0.5,
-  liveSpread: 1.0,
+  livePrice: 0,
+  liveBid: 0,
+  liveAsk: 0,
+  liveSpread: 0,
+  activeSourceBadge: 'SYNCING LIVE...',
+  activeQuoteTs: 0,
+  activeOffline: false,
   sessionStats: {
     boughtVol: 0,
     soldVol: 0,
     delta: 0,
     cvd: 0,
-    high: SYMBOL_MAP.BTCUSDT.basePrice,
-    low: SYMBOL_MAP.BTCUSDT.basePrice,
-    vwap: SYMBOL_MAP.BTCUSDT.basePrice,
-    realizedVolPct: 48.2,
-    atr: 62.5,
-    skew: 0.14,
+    high: 0,
+    low: 0,
+    vwap: 0,
+    realizedVolPct: 0,
+    atr: 0,
+    skew: 0,
   },
-  tvSignals: buildInitialSignals(),
+  tvSignals: [],
   latestToast: null,
   macroMetrics: DEFAULT_MACRO_METRICS,
-  cmcListings: DEFAULT_CMC_LISTINGS,
+  cmcListings: [],
   economicEvents: buildEconomicEvents(),
   paperPositions: loadInitialPositions(),
   journalTrades: loadInitialTrades(),
@@ -222,7 +201,13 @@ export const useTerminalStore = create<TerminalState>((set, get) => ({
     const entry = get().watchlist[clean];
     set({
       activeSymbol: clean,
-      livePrice: entry?.price ?? SYMBOL_MAP[clean].basePrice,
+      livePrice: entry?.price ?? 0,
+      liveBid: entry?.price ?? 0,
+      liveAsk: entry?.price ?? 0,
+      liveSpread: 0,
+      activeSourceBadge: entry?.sourceBadge ?? 'SYNCING LIVE...',
+      activeQuoteTs: entry?.quoteTs ?? 0,
+      activeOffline: Boolean(entry?.offline),
     });
   },
 
@@ -232,6 +217,17 @@ export const useTerminalStore = create<TerminalState>((set, get) => ({
     marketBuffers.setSurfaceMode(m);
     set({ surfaceMode: m });
   },
+
+  setGalaxyIntensity: (v) => set({ galaxyIntensity: Math.max(0.2, Math.min(1.0, v)) }),
+
+  setBrainOpen: (v) => set({ brainOpen: v }),
+
+  setConfluenceBrain: (data) => set({ confluenceBrain: data }),
+
+  setAccountEquity: (eq) => set({ accountEquity: eq }),
+
+  setActiveQuoteMeta: (badge, ts, offline) =>
+    set({ activeSourceBadge: badge, activeQuoteTs: ts, activeOffline: offline }),
 
   updateHealth: (partial) =>
     set((s) => ({
@@ -290,15 +286,29 @@ export const useTerminalStore = create<TerminalState>((set, get) => ({
       };
     }),
 
-  addTVSignal: (sig) =>
-    set((s) => ({
-      tvSignals: [sig, ...s.tvSignals].slice(0, 40),
-      latestToast: sig,
-      health: {
-        ...s.health,
-        tvWebhook: { status: 'LIVE', count: s.tvSignals.length + 1 },
-      },
-    })),
+  addTVSignal: (sig, silent = false) =>
+    set((s) => {
+      const filtered = s.tvSignals.filter((existing) => {
+        if (existing.id === sig.id) return false;
+        if (
+          sig.levelType !== 'SETUP' &&
+          existing.symbol === sig.symbol &&
+          existing.levelType === sig.levelType
+        ) {
+          return false;
+        }
+        return true;
+      });
+      const next = [sig, ...filtered].slice(0, 40);
+      return {
+        tvSignals: next,
+        latestToast: silent ? s.latestToast : sig,
+        health: {
+          ...s.health,
+          tvWebhook: { status: 'LIVE', count: next.length },
+        },
+      };
+    }),
 
   dismissToast: () => set({ latestToast: null }),
 
@@ -350,6 +360,24 @@ export const useTerminalStore = create<TerminalState>((set, get) => ({
         },
       },
     })),
+
+  setEconomicEvents: (events) => set({ economicEvents: events }),
+
+  mergeMt5JournalTrades: (incoming) =>
+    set((s) => {
+      if (!incoming.length) return s;
+      const paperOnly = s.journalTrades.filter((t) => t.source === 'PAPER');
+      const seen = new Set(paperOnly.map((t) => t.id));
+      const merged = [...paperOnly];
+      for (const t of incoming) {
+        if (!seen.has(t.id)) {
+          seen.add(t.id);
+          merged.push(t);
+        }
+      }
+      merged.sort((a, b) => b.openedAt - a.openedAt);
+      return { journalTrades: merged };
+    }),
 
   placePaperOrder: (side, qty, setup = 'Orderflow Scalp') => {
     const state = get();

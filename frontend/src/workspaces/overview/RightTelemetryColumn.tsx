@@ -107,7 +107,9 @@ function MiniCandlesCard() {
           Candlesticks · 1m
         </span>
         <span className="mono-num text-[11px] text-[#F4F4F6]">
-          {formatPrice(marketBuffers.lastTradePrice || meta.basePrice, meta.priceDecimals)}
+          {marketBuffers.lastTradePrice > 0
+            ? formatPrice(marketBuffers.lastTradePrice, meta.priceDecimals)
+            : 'SYNCING...'}
         </span>
       </div>
       <div className="flex-1 min-h-[100px] relative">

@@ -1,7 +1,10 @@
-﻿import time
+import time
 import random
 from datetime import datetime
-import MetaTrader5 as mt5
+try:
+    import MetaTrader5 as mt5
+except ImportError:
+    from ml_engine.mt5_compat import mt5
 from quant_modules.research import compute_alpha_signal
 from quant_modules.risk import QuantRiskManager
 

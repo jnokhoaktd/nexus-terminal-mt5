@@ -79,26 +79,32 @@ export function OverviewWorkspace() {
                           : 'border border-transparent hover:bg-white/[0.04]'
                       }`}
                     >
-                      <div className="text-left min-w-[68px]">
+                      <div className="text-left min-w-[74px]">
                         <div className="text-xs font-medium text-[#F4F4F6]">{item.label}</div>
-                        <div className="text-[10px] text-[#71717A] truncate">{item.name}</div>
+                        <div className="text-[9px] font-mono text-[#7dd3fc]/80 truncate">
+                          {row?.sourceBadge ?? 'SYNCING...'}
+                        </div>
                       </div>
                       <SparklineSvg
                         data={row?.sparkline ?? []}
-                        width={46}
+                        width={42}
                         height={18}
-                        stroke={pct >= 0 ? 'rgba(52,211,153,0.75)' : 'rgba(248,113,113,0.75)'}
+                        stroke={pct >= 0 ? 'rgba(52,211,153,0.85)' : 'rgba(248,113,113,0.85)'}
                       />
                       <div className="ml-auto text-right mono-num">
                         <div className="text-[11px] text-[#F4F4F6]">
-                          {formatPrice(row?.price ?? item.basePrice, item.priceDecimals)}
+                          {row && row.price > 0
+                            ? formatPrice(row.price, item.priceDecimals)
+                            : row?.offline
+                              ? 'OFFLINE'
+                              : '...'}
                         </div>
                         <div
                           className={`text-[10px] ${
                             pct >= 0 ? 'text-[#34D399]' : 'text-[#F87171]'
                           }`}
                         >
-                          {formatPct(pct)}
+                          {row && row.price > 0 ? formatPct(pct) : '--'}
                         </div>
                       </div>
                     </button>
@@ -110,8 +116,8 @@ export function OverviewWorkspace() {
 
           {mt5Items.length > 0 && (
             <section>
-              <div className="px-2 mb-1.5 text-[10px] uppercase tracking-[0.14em] text-[#71717A]">
-                CFD / Futures · MT5
+              <div className="px-2 mb-1.5 text-[10px] uppercase tracking-[0.14em] text-[#F5A623]">
+                Gold / Indices / FX · MT5 & Live
               </div>
               <div className="space-y-1">
                 {mt5Items.map((item) => {
@@ -129,26 +135,32 @@ export function OverviewWorkspace() {
                           : 'border border-transparent hover:bg-white/[0.04]'
                       }`}
                     >
-                      <div className="text-left min-w-[68px]">
+                      <div className="text-left min-w-[74px]">
                         <div className="text-xs font-medium text-[#F4F4F6]">{item.label}</div>
-                        <div className="text-[10px] text-[#71717A] truncate">{item.name}</div>
+                        <div className="text-[9px] font-mono text-[#F5A623]/80 truncate">
+                          {row?.sourceBadge ?? 'SYNCING...'}
+                        </div>
                       </div>
                       <SparklineSvg
                         data={row?.sparkline ?? []}
-                        width={46}
+                        width={42}
                         height={18}
-                        stroke="rgba(244,244,246,0.58)"
+                        stroke="rgba(125,211,252,0.72)"
                       />
                       <div className="ml-auto text-right mono-num">
                         <div className="text-[11px] text-[#F4F4F6]">
-                          {formatPrice(row?.price ?? item.basePrice, item.priceDecimals)}
+                          {row && row.price > 0
+                            ? formatPrice(row.price, item.priceDecimals)
+                            : row?.offline
+                              ? 'OFFLINE'
+                              : '...'}
                         </div>
                         <div
                           className={`text-[10px] ${
                             pct >= 0 ? 'text-[#34D399]' : 'text-[#F87171]'
                           }`}
                         >
-                          {formatPct(pct)}
+                          {row && row.price > 0 ? formatPct(pct) : '--'}
                         </div>
                       </div>
                     </button>

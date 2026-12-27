@@ -359,6 +359,143 @@ export function FootprintCanvas({ barWidth, setBarWidth, showBubbles }: Props) {
         ctx.fillText(formatPrice(liveP, meta.priceDecimals), plotW + rightAxisW / 2 - 1, ly);
       }
 
+      // === REAL-TIME ORDER FLOW PATTERN DETECTOR (PULSING RADAR RINGS) ===
+      if (visible.length >= 6) {
+        const pulse = 0.5 + 0.5 * Math.sin(performance.now() * 0.006);
+        let sessHigh = -Infinity;
+        let sessLow = Infinity;
+        let avgVol = 0;
+        for (const vc of visible) {
+          if (vc.high > sessHigh) sessHigh = vc.high;
+          if (vc.low < sessLow) sessLow = vc.low;
+          avgVol += vc.volume;
+        }
+        avgVol = avgVol / visible.length || 1;
+
+        // Session High / Low liquidity reference lines
+        const shY = toY(sessHigh);
+        const slY = toY(sessLow);
+        ctx.save();
+        ctx.setLineDash([4, 4]);
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = 'rgba(245, 166, 35, 0.36)';
+        ctx.beginPath();
+        ctx.moveTo(0, shY);
+        ctx.lineTo(plotW, shY);
+        ctx.moveTo(0, slY);
+        ctx.lineTo(plotW, slY);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.font = '9px "JetBrains Mono", monospace';
+        ctx.fillStyle = 'rgba(245, 166, 35, 0.8)';
+        ctx.textAlign = 'left';
+        ctx.fillText('SESSION HIGH', 6, Math.max(12, shY - 6));
+        ctx.fillText('SESSION LOW', 6, Math.min(plotH - 6, slY + 11));
+        ctx.restore();
+
+        const drawRadarRing = (
+          rx: number,
+          ry: number,
+          color: string,
+          label: string,
+          above: boolean,
+        ) => {
+          ctx.save();
+          const rOuter = 8 + pulse * 8;
+          ctx.strokeStyle = color;
+          ctx.globalAlpha = 0.8 - pulse * 0.48;
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.arc(rx, ry, rOuter, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.globalAlpha = 0.95;
+          ctx.fillStyle = color;
+          ctx.beginPath();
+          ctx.arc(rx, ry, 3, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.font = '600 9px "JetBrains Mono", monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          const badgeY = above ? Math.max(14, ry - 18) : Math.min(plotH - 12, ry + 18);
+          const tw = ctx.measureText(label).width + 10;
+          ctx.fillStyle = 'rgba(7, 10, 20, 0.9)';
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 0.9;
+          ctx.beginPath();
+          ctx.roundRect(rx - tw / 2, badgeY - 7, tw, 14, 7);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = color;
+          ctx.fillText(label, rx, badgeY + 0.5);
+          ctx.restore();
+        };
+
+        let markerCount = 0;
+        for (let i = 3; i < visible.length && markerCount < 7; i++) {
+          const c = visible[i];
+          const prev = visible[i - 1];
+          const cx = i * bw + bw * 0.5;
+          const range = Math.max(1e-9, c.high - c.low);
+          const body = Math.abs(c.close - c.open);
+
+          let buyStack = 0;
+          let sellStack = 0;
+          let imbPrice = c.pocPrice;
+          for (const lvl of c.levels) {
+            if (lvl.askVol > lvl.bidVol * 2.2 && lvl.askVol > 0) {
+              buyStack++;
+              sellStack = 0;
+              if (buyStack >= 2) imbPrice = lvl.price;
+            } else if (lvl.bidVol > lvl.askVol * 2.2 && lvl.bidVol > 0) {
+              sellStack++;
+              buyStack = 0;
+              if (sellStack >= 2) imbPrice = lvl.price;
+            } else {
+              buyStack = 0;
+              sellStack = 0;
+            }
+          }
+          if (buyStack >= 2 || sellStack >= 2) {
+            drawRadarRing(
+              cx,
+              toY(imbPrice),
+              buyStack >= 2 ? '#34D399' : '#FB7185',
+              buyStack >= 2 ? 'IMB+' : 'IMB-',
+              buyStack >= 2,
+            );
+            markerCount++;
+            continue;
+          }
+
+          if (c.volume > avgVol * 1.45 && body / range < 0.35) {
+            drawRadarRing(cx, toY(c.pocPrice), '#22D3EE', 'ABS', c.close >= c.open);
+            markerCount++;
+            continue;
+          }
+
+          if (c.high > prev.high && c.delta < 0) {
+            drawRadarRing(cx, toY(c.high), '#F5A623', 'DIV↓', true);
+            markerCount++;
+            continue;
+          }
+          if (c.low < prev.low && c.delta > 0) {
+            drawRadarRing(cx, toY(c.low), '#38BDF8', 'DIV↑', false);
+            markerCount++;
+            continue;
+          }
+
+          if (c.high >= sessHigh * 0.9999 && c.close < c.open) {
+            drawRadarRing(cx, toY(c.high), '#F59E0B', 'SWEEP', true);
+            markerCount++;
+          } else if (c.low <= sessLow * 1.0001 && c.close > c.open) {
+            drawRadarRing(cx, toY(c.low), '#34D399', 'SWEEP', false);
+            markerCount++;
+          }
+        }
+      }
+
       // Crosshair
       if (hoverRef.current.active && hoverRef.current.x < plotW && hoverRef.current.y < plotH) {
         const hx = hoverRef.current.x;

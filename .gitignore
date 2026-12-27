@@ -1,7 +1,15 @@
-﻿__pycache__/
+__pycache__/
 *.pyc
 *.log
 *.vbs
 *.lnk
+.env
+.pytest_cache/
+.venv/
+venv/
 
 cloudflared.exe
+custom_indicators.json
+
+frontend/node_modules/
+frontend/dist/
