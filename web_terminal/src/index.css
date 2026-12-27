@@ -1,0 +1,87 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --void: #040507;
+  --glass: rgba(14, 16, 21, 0.55);
+  --glass-strong: rgba(14, 16, 21, 0.72);
+  --stroke: rgba(255, 255, 255, 0.07);
+  --stroke-strong: rgba(255, 255, 255, 0.12);
+  --text: #e8ebf2;
+  --muted: #8a93a6;
+  --bull: #2ee6a6;
+  --bear: #ff4d6d;
+  color-scheme: dark;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  background: var(--void);
+  color: var(--text);
+  font-family: Inter, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+
+/* All numeric readouts use tabular figures so columns never jitter at 60 FPS. */
+.num,
+.font-mono {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1, 'zero' 1;
+}
+
+@layer components {
+  .glass {
+    background: linear-gradient(180deg, rgba(22, 25, 32, 0.62) 0%, rgba(10, 12, 16, 0.58) 100%);
+    backdrop-filter: blur(20px) saturate(120%);
+    -webkit-backdrop-filter: blur(20px) saturate(120%);
+    border: 1px solid var(--stroke);
+    box-shadow:
+      0 20px 60px -24px rgba(0, 0, 0, 0.85),
+      inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    border-radius: 18px;
+  }
+  .glass-strong {
+    background: linear-gradient(180deg, rgba(24, 27, 35, 0.78) 0%, rgba(10, 12, 16, 0.74) 100%);
+    backdrop-filter: blur(20px) saturate(130%);
+    -webkit-backdrop-filter: blur(20px) saturate(130%);
+    border: 1px solid var(--stroke-strong);
+  }
+  .panel-title {
+    @apply text-[10px] font-semibold uppercase tracking-[0.18em] text-haze;
+  }
+  .chip {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-1 text-[10px] font-medium uppercase tracking-wider text-haze transition hover:border-white/20 hover:text-white;
+  }
+  .chip-active {
+    @apply border-white/25 bg-white/10 text-white;
+  }
+  .btn {
+    @apply inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[11px] font-medium text-white/80 transition hover:border-white/25 hover:bg-white/[0.08] hover:text-white;
+  }
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+input[type='range'] {
+  accent-color: #e8ebf2;
+}
+
+canvas {
+  display: block;
+}
