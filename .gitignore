@@ -13,3 +13,4 @@ custom_indicators.json
 
 frontend/node_modules/
 frontend/dist/
+.nexus_scratch/

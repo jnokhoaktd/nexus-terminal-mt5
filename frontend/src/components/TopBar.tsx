@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { BellRing, Brain, ChevronDown, Sparkles } from 'lucide-react';
+import { BellRing, Brain, ChevronDown, PlugZap, Sparkles } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { SYMBOL_MAP, SYMBOLS } from '../engine/catalog';
 import { dataFeedManager } from '../engine/dataFeedManager';
@@ -26,6 +26,8 @@ export function TopBar() {
   const brainOpen = useTerminalStore((s) => s.brainOpen);
   const setBrainOpen = useTerminalStore((s) => s.setBrainOpen);
   const confluenceScore = useTerminalStore((s) => s.confluenceBrain?.confluence_score ?? null);
+  const agentState = useTerminalStore((s) => s.agentState);
+  const setConnectModalOpen = useTerminalStore((s) => s.setConnectModalOpen);
 
   const [open, setOpen] = useState(false);
   const [flashCls, setFlashCls] = useState<string>('');
@@ -276,6 +278,30 @@ export function TopBar() {
             TV: <span className="text-[#A1A1AA]">{health.tvWebhook.count}</span>
           </span>
         </div>
+
+        {/* Connect MCP Co-Pilot Agent Trigger */}
+        <button
+          type="button"
+          id="connect-agent-btn"
+          onClick={() => setConnectModalOpen(true)}
+          className={`glass-panel rounded-full h-9 px-3 flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider transition-all ${
+            agentState.agentPaired
+              ? 'border-[#34D399]/60 bg-[#34D399]/15 text-[#6EE7B7] shadow-[0_0_18px_rgba(52,211,153,0.28)]'
+              : 'text-[#E4E4E7] hover:border-[#38bdf8]/45 hover:text-[#7dd3fc]'
+          }`}
+        >
+          <span
+            className={`w-1.5 h-1.5 rounded-full ${
+              agentState.agentPaired
+                ? 'bg-[#34D399] animate-pulse'
+                : agentState.wsConnected
+                  ? 'bg-[#38bdf8]'
+                  : 'bg-[#71717A]'
+            }`}
+          />
+          <PlugZap className="w-3.5 h-3.5" />
+          <span>{agentState.agentPaired ? 'Agent Live' : 'Connect agent'}</span>
+        </button>
 
         {/* Persistent AI Market Brain Co-Pilot Trigger */}
         <button

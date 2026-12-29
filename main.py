@@ -15,6 +15,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
+from mcp_server import mcp_asgi_proxy, mount_mcp_server
 from ml_engine.inference_service import (
     inference_service,
     ml_router,
@@ -56,7 +57,8 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
 
         warmup_task = asyncio.create_task(_warm())
     try:
-        yield
+        async with mcp_asgi_proxy.lifespan():
+            yield
     finally:
         if warmup_task and not warmup_task.done():
             warmup_task.cancel()
@@ -79,6 +81,7 @@ app.add_middleware(
 
 app.include_router(ml_router)
 app.include_router(ml_ws_router)
+mount_mcp_server(app)
 
 def verify_local_owner(request: Request):
     forwarded = request.headers.get("x-forwarded-for")

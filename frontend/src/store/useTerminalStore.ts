@@ -1,5 +1,14 @@
 import { create } from 'zustand';
 import {
+  AgentPairingState,
+  AiDrawingObject,
+  AiObjectCore,
+  ChartThemeState,
+  IndicatorEvalOutput,
+  ManagedIndicator,
+  OrderFlowPanelsConfig,
+} from '../agent/types';
+import {
   buildEconomicEvents,
   DEFAULT_MACRO_METRICS,
   SYMBOL_MAP,
@@ -19,6 +28,7 @@ import {
   PaperPosition,
   SessionStats,
   SurfaceMode,
+  TimeframeId,
   TVLevelType,
   TVSignal,
   WatchlistEntry,
@@ -147,11 +157,63 @@ export interface TerminalState {
   toggleTradeMistakeTag: (tradeId: string, tag: MistakeTag) => void;
   updateTradeNote: (tradeId: string, note: string) => void;
   setSelectedJournalDay: (day: string | null) => void;
+
+  // MCP Agent Bridge + Visual Self-Verification State & Controls
+  activeTimeframe: TimeframeId;
+  chartTheme: ChartThemeState;
+  orderflowPanels: OrderFlowPanelsConfig;
+  agentState: AgentPairingState;
+  aiObjects: AiDrawingObject[];
+  indicators: ManagedIndicator[];
+
+  setTimeframe: (tf: TimeframeId) => void;
+  setChartTheme: (partial: Partial<ChartThemeState>) => void;
+  setOrderflowPanels: (partial: Partial<OrderFlowPanelsConfig>) => void;
+  updateAgentState: (partial: Partial<AgentPairingState>) => void;
+  setAllowAiEdit: (allow: boolean) => void;
+  setConnectModalOpen: (open: boolean) => void;
+  setControlsDrawerOpen: (open: boolean) => void;
+  upsertDrawingObjects: (objects: AiObjectCore[], origin?: 'ai' | 'user') => string[];
+  toggleDrawingObjectVisible: (id: string, visible?: boolean) => void;
+  removeDrawingObjects: (target: string[] | 'all_ai') => string[];
+  upsertIndicator: (ind: Omit<ManagedIndicator, 'output' | 'lastError'> & { output?: IndicatorEvalOutput | null; lastError?: string | null }) => void;
+  setIndicatorEvalResult: (name: string, output: IndicatorEvalOutput | null, lastError: string | null) => void;
+  removeIndicator: (name: string) => boolean;
+  clearIndicators: () => void;
 }
 
 export const useTerminalStore = create<TerminalState>((set, get) => ({
   activeWorkspace: 'overview',
   activeSymbol: 'BTCUSDT',
+  activeTimeframe: 'M1',
+  chartTheme: {
+    theme: 'obsidian',
+    gridlines: true,
+  },
+  orderflowPanels: {
+    chartTab: 'orderflow',
+    showDom: true,
+    showTape: true,
+    showFootprint: false,
+    showBubbles: true,
+    barWidth: 22,
+  },
+  agentState: {
+    wsConnected: false,
+    clientId: null,
+    pairingCode: null,
+    expiresAtMs: 0,
+    mcpUrl: `${typeof window !== 'undefined' ? window.location.origin : 'http://127.0.0.1:8000'}/mcp`,
+    llmsTxtUrl: `${typeof window !== 'undefined' ? window.location.origin : 'http://127.0.0.1:8000'}/llms.txt`,
+    agentPaired: false,
+    lastSessionId: null,
+    allowAiEdit: true,
+    connectModalOpen: false,
+    controlsDrawerOpen: false,
+    lastAgentAction: null,
+  },
+  aiObjects: [],
+  indicators: [],
   dataMode: 'hybrid',
   surfaceMode: 'volatility',
   galaxyIntensity: 0.20,
@@ -475,4 +537,137 @@ export const useTerminalStore = create<TerminalState>((set, get) => ({
     }),
 
   setSelectedJournalDay: (day) => set({ selectedJournalDay: day }),
+
+  setTimeframe: (tf) => set({ activeTimeframe: tf }),
+
+  setChartTheme: (partial) =>
+    set((s) => ({
+      chartTheme: { ...s.chartTheme, ...partial },
+    })),
+
+  setOrderflowPanels: (partial) =>
+    set((s) => ({
+      orderflowPanels: { ...s.orderflowPanels, ...partial },
+    })),
+
+  updateAgentState: (partial) =>
+    set((s) => ({
+      agentState: { ...s.agentState, ...partial },
+    })),
+
+  setAllowAiEdit: (allow) =>
+    set((s) => ({
+      agentState: { ...s.agentState, allowAiEdit: allow },
+    })),
+
+  setConnectModalOpen: (open) =>
+    set((s) => ({
+      agentState: { ...s.agentState, connectModalOpen: open },
+    })),
+
+  setControlsDrawerOpen: (open) =>
+    set((s) => ({
+      agentState: { ...s.agentState, controlsDrawerOpen: open },
+    })),
+
+  upsertDrawingObjects: (objects, origin = 'ai') => {
+    const ids: string[] = [];
+    set((s) => {
+      const byId = new Map<string, AiDrawingObject>();
+      for (const existing of s.aiObjects) {
+        byId.set(existing.id, existing);
+      }
+      const now = Date.now();
+      for (const raw of objects) {
+        const id = raw.id || `${origin}-${raw.type}-${Math.random().toString(36).slice(2, 7)}`;
+        ids.push(id);
+        const prev = byId.get(id);
+        byId.set(id, {
+          ...raw,
+          id,
+          visible: true,
+          origin: prev?.origin ?? origin,
+          createdAt: prev?.createdAt ?? now,
+        });
+      }
+      return { aiObjects: Array.from(byId.values()) };
+    });
+    return ids;
+  },
+
+  toggleDrawingObjectVisible: (id, visible) =>
+    set((s) => ({
+      aiObjects: s.aiObjects.map((o) =>
+        o.id === id ? { ...o, visible: visible !== undefined ? visible : !o.visible } : o,
+      ),
+    })),
+
+  removeDrawingObjects: (target) => {
+    const removed: string[] = [];
+    set((s) => {
+      if (target === 'all_ai') {
+        const kept: AiDrawingObject[] = [];
+        for (const o of s.aiObjects) {
+          if (o.origin === 'ai') removed.push(o.id);
+          else kept.push(o);
+        }
+        return { aiObjects: kept };
+      }
+      const idSet = new Set(target);
+      const kept: AiDrawingObject[] = [];
+      for (const o of s.aiObjects) {
+        if (idSet.has(o.id)) removed.push(o.id);
+        else kept.push(o);
+      }
+      return { aiObjects: kept };
+    });
+    return removed;
+  },
+
+  upsertIndicator: (ind) =>
+    set((s) => {
+      const cleanKey = ind.name.trim().toLowerCase();
+      const idx = s.indicators.findIndex((x) => x.name.trim().toLowerCase() === cleanKey);
+      const entry: ManagedIndicator = {
+        name: ind.name.trim(),
+        kind: ind.kind,
+        enabled: ind.enabled,
+        params: ind.params,
+        code: ind.code,
+        output: ind.output ?? (idx >= 0 ? s.indicators[idx].output : null),
+        lastError: ind.lastError ?? null,
+      };
+      if (idx >= 0) {
+        const next = [...s.indicators];
+        next[idx] = entry;
+        return { indicators: next };
+      }
+      return { indicators: [...s.indicators, entry] };
+    }),
+
+  setIndicatorEvalResult: (name, output, lastError) =>
+    set((s) => {
+      const cleanKey = name.trim().toLowerCase();
+      return {
+        indicators: s.indicators.map((ind) =>
+          ind.name.trim().toLowerCase() === cleanKey ? { ...ind, output, lastError } : ind,
+        ),
+      };
+    }),
+
+  removeIndicator: (name) => {
+    let found = false;
+    const cleanKey = name.trim().toLowerCase();
+    set((s) => {
+      const next = s.indicators.filter((ind) => {
+        const match = ind.name.trim().toLowerCase() === cleanKey;
+        if (match) found = true;
+        return !match;
+      });
+      return { indicators: next };
+    });
+    return found;
+  },
+
+  clearIndicators: () => set({ indicators: [] }),
 }));

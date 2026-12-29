@@ -1,5 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { useEffect, useRef } from 'react';
+import { agentBridgeClient } from './agent/agentBridgeClient';
+import { AgentConnectModal } from './components/AgentConnectModal';
 import { AiMarketBrainDrawer } from './components/AiMarketBrainDrawer';
 import { CosmicGalaxyScene } from './components/CosmicGalaxyScene';
 import { FloatingDock } from './components/FloatingDock';
@@ -51,6 +53,7 @@ const PAGE_TRANSITION = {
 
 export function App() {
   const activeWorkspace = useTerminalStore((s) => s.activeWorkspace);
+  const theme = useTerminalStore((s) => s.chartTheme.theme);
   const prevIdxRef = useRef<number>(WORKSPACE_ORDER.indexOf(activeWorkspace));
   const curIdx = WORKSPACE_ORDER.indexOf(activeWorkspace);
   const direction = curIdx >= prevIdxRef.current ? 1 : -1;
@@ -61,7 +64,9 @@ export function App() {
 
   useEffect(() => {
     dataFeedManager.start();
+    agentBridgeClient.start();
     return () => {
+      agentBridgeClient.stop();
       dataFeedManager.stop();
     };
   }, []);
@@ -95,8 +100,15 @@ export function App() {
     };
   }, []);
 
+  const bgClass =
+    theme === 'midnight'
+      ? 'bg-[#030a1c]'
+      : theme === 'high_contrast'
+        ? 'bg-[#000000]'
+        : 'bg-[#050712]';
+
   return (
-    <div className="relative w-screen h-screen overflow-hidden bg-[#050712] text-[#F4F4F6]">
+    <div className={`relative w-screen h-screen overflow-hidden ${bgClass} text-[#F4F4F6]`}>
       {/* Real Living 3D Deep-Space Galaxy & Volumetric Nebula Backdrop (starts at 20% focus mode) */}
       <WebGLErrorBoundary title="Cosmic Galaxy Backdrop">
         <CosmicGalaxyScene />
@@ -106,6 +118,7 @@ export function App() {
       <LaunchIgnition />
 
       <TopBar />
+      <AgentConnectModal />
       <SignalToast />
       <AiMarketBrainDrawer />
 

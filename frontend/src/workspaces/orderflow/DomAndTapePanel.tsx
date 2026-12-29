@@ -16,6 +16,7 @@ export function DomAndTapePanel() {
 
   const accountEquity = useTerminalStore((s) => s.accountEquity);
   const journalTrades = useTerminalStore((s) => s.journalTrades);
+  const showTape = useTerminalStore((s) => s.orderflowPanels.showTape);
 
   const meta = SYMBOL_MAP[activeSymbol] || SYMBOL_MAP.BTCUSDT;
   const [riskPct, setRiskPct] = useState<number>(0.5);
@@ -147,43 +148,45 @@ export function DomAndTapePanel() {
       </div>
 
       {/* Live Time & Sales Tape */}
-      <div className="p-3 border-b border-white/[0.06] h-[175px] flex flex-col overflow-hidden shrink-0">
-        <div className="flex items-center justify-between mb-1.5">
-          <span className="text-[10px] uppercase tracking-[0.14em] text-[#71717A]">
-            Time & Sales Tape
-          </span>
-          <span className="mono-num text-[9px] text-[#52525B]">{tape.length} prints</span>
-        </div>
-        <div className="flex-1 overflow-y-auto mono-num text-[10px] space-y-0.5 pr-0.5">
-          {tape.map((t) => {
-            const isLarge = t.qty >= meta.defaultQty * 2.4;
-            return (
-              <div
-                key={t.id}
-                className={`grid grid-cols-3 px-1 py-0.5 rounded ${
-                  isLarge ? 'bg-white/[0.06]' : ''
-                }`}
-              >
-                <span className="text-[#52525B]">{formatTimeShort(t.time)}</span>
-                <span
-                  className={`text-right ${
-                    t.side === 'buy' ? 'text-[#34D399]' : 'text-[#F87171]'
+      {showTape && (
+        <div className="p-3 border-b border-white/[0.06] h-[175px] flex flex-col overflow-hidden shrink-0">
+          <div className="flex items-center justify-between mb-1.5">
+            <span className="text-[10px] uppercase tracking-[0.14em] text-[#71717A]">
+              Time &amp; Sales Tape
+            </span>
+            <span className="mono-num text-[9px] text-[#52525B]">{tape.length} prints</span>
+          </div>
+          <div className="flex-1 overflow-y-auto mono-num text-[10px] space-y-0.5 pr-0.5">
+            {tape.map((t) => {
+              const isLarge = t.qty >= meta.defaultQty * 2.4;
+              return (
+                <div
+                  key={t.id}
+                  className={`grid grid-cols-3 px-1 py-0.5 rounded ${
+                    isLarge ? 'bg-white/[0.06]' : ''
                   }`}
                 >
-                  {formatPrice(t.price, meta.priceDecimals)}
-                </span>
-                <span
-                  className={`text-right ${
-                    isLarge ? 'text-[#F4F4F6] font-medium' : 'text-[#A1A1AA]'
-                  }`}
-                >
-                  {formatCompact(t.qty)}
-                </span>
-              </div>
-            );
-          })}
+                  <span className="text-[#52525B]">{formatTimeShort(t.time)}</span>
+                  <span
+                    className={`text-right ${
+                      t.side === 'buy' ? 'text-[#34D399]' : 'text-[#F87171]'
+                    }`}
+                  >
+                    {formatPrice(t.price, meta.priceDecimals)}
+                  </span>
+                  <span
+                    className={`text-right ${
+                      isLarge ? 'text-[#F4F4F6] font-medium' : 'text-[#A1A1AA]'
+                    }`}
+                  >
+                    {formatCompact(t.qty)}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Smart Risk Position Sizer + Prop-Firm Kill-Switch Guardrail */}
       <div className="p-3 shrink-0 bg-[#070a14]/70 border-t border-white/[0.06]">

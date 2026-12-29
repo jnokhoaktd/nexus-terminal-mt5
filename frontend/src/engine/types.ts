@@ -6,6 +6,10 @@ export type WorkspaceId =
   | 'macro'
   | 'journal';
 
+export type TimeframeId = 'M1' | 'M5' | 'M15' | 'H1' | 'H4' | 'D1';
+
+export type ChartThemeId = 'obsidian' | 'midnight' | 'high_contrast';
+
 export type AssetSource = 'binance' | 'mt5';
 
 export type DataMode = 'hybrid' | 'sim';

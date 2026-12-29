@@ -1,4 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
+import {
+  buildBarColorMap,
+  expandPriceBoundsForDrawings,
+  renderIndicatorsAndAiObjects,
+} from '../../agent/canvasOverlayRenderer';
+import { registerChartCanvas } from '../../agent/screenshotCapture';
 import { SYMBOL_MAP } from '../../engine/catalog';
 import { formatCompact, formatPrice } from '../../engine/format';
 import { marketBuffers } from '../../engine/ringBuffer';
@@ -39,6 +45,11 @@ export function FootprintCanvas({ barWidth, setBarWidth, showBubbles }: Props) {
   } | null>(null);
 
   useEffect(() => {
+    registerChartCanvas(canvasRef.current);
+    return () => registerChartCanvas(null);
+  }, []);
+
+  useEffect(() => {
     signalsRef.current = tvSignals.filter((s) => s.symbol === activeSymbol);
   }, [tvSignals, activeSymbol]);
 
@@ -76,6 +87,15 @@ export function FootprintCanvas({ barWidth, setBarWidth, showBubbles }: Props) {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, w, h);
 
+      const { chartTheme, aiObjects, indicators } = useTerminalStore.getState();
+      if (chartTheme.theme === 'midnight') {
+        ctx.fillStyle = 'rgba(4, 12, 30, 0.72)';
+        ctx.fillRect(0, 0, w, h);
+      } else if (chartTheme.theme === 'high_contrast') {
+        ctx.fillStyle = '#000000';
+        ctx.fillRect(0, 0, w, h);
+      }
+
       const rightAxisW = 74;
       const bottomAxisH = 24;
       const deltaPaneH = 54;
@@ -100,7 +120,7 @@ export function FootprintCanvas({ barWidth, setBarWidth, showBubbles }: Props) {
       const startIdx = Math.max(0, endIdx - visibleCount);
       const visible = fps.slice(startIdx, endIdx);
 
-      // Determine Y range (include nearby TV levels so overlays are crisp)
+      // Determine Y range (include nearby TV levels & AI drawings so overlays stay framed)
       let minP = Infinity;
       let maxP = -Infinity;
       let maxBarVol = 1;
@@ -112,6 +132,10 @@ export function FootprintCanvas({ barWidth, setBarWidth, showBubbles }: Props) {
         if (Math.abs(c.delta) > maxAbsDelta) maxAbsDelta = Math.abs(c.delta);
       }
 
+      const expanded = expandPriceBoundsForDrawings(minP, maxP, aiObjects);
+      minP = expanded.minP;
+      maxP = expanded.maxP;
+
       const refSpan = Math.max(maxP - minP, meta.footprintStep * 4);
       const padP = refSpan * 0.14;
       minP -= padP;
@@ -119,7 +143,9 @@ export function FootprintCanvas({ barWidth, setBarWidth, showBubbles }: Props) {
       const spanP = maxP - minP || 1;
       const toY = (p: number) => 12 + (1 - (p - minP) / spanP) * (plotH - 24);
 
-      // Subtle obsidian horizontal price lines
+      const barColorsMap = buildBarColorMap(indicators);
+
+      // Subtle horizontal price gridlines & right price scale labels
       ctx.font = '10px "JetBrains Mono", monospace';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
@@ -127,14 +153,20 @@ export function FootprintCanvas({ barWidth, setBarWidth, showBubbles }: Props) {
       for (let i = 0; i <= gridRows; i++) {
         const y = 12 + (i / gridRows) * (plotH - 24);
         const price = maxP - (i / gridRows) * spanP;
-        ctx.strokeStyle = 'rgba(255,255,255,0.045)';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(0, y);
-        ctx.lineTo(plotW, y);
-        ctx.stroke();
+        if (chartTheme.gridlines) {
+          ctx.strokeStyle =
+            chartTheme.theme === 'high_contrast'
+              ? 'rgba(255,255,255,0.12)'
+              : 'rgba(255,255,255,0.045)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.lineTo(plotW, y);
+          ctx.stroke();
+        }
 
-        ctx.fillStyle = 'rgba(161,161,170,0.68)';
+        ctx.fillStyle =
+          chartTheme.theme === 'high_contrast' ? '#E4E4E7' : 'rgba(161,161,170,0.68)';
         ctx.fillText(formatPrice(price, meta.priceDecimals), plotW + 8, y);
       }
 
@@ -147,25 +179,46 @@ export function FootprintCanvas({ barWidth, setBarWidth, showBubbles }: Props) {
         const loY = toY(c.low);
         const openY = toY(c.open);
         const closeY = toY(c.close);
+        const customBarCol = barColorsMap.get(c.time);
 
-        // Regular Candle layer (fades slightly when deep in Footprint mode)
+        // Regular Candle layer (fades slightly when deep in Footprint mode; supports native barColors)
         const candleAlpha = 1 - fpBlend * 0.72;
         if (candleAlpha > 0.08) {
           ctx.save();
           ctx.globalAlpha = candleAlpha;
           const bodyW = Math.max(2.5, Math.min(20, bw * 0.52));
-          ctx.strokeStyle = bull ? 'rgba(244,244,246,0.85)' : 'rgba(113,113,122,0.75)';
+          const defaultWick =
+            chartTheme.theme === 'high_contrast'
+              ? bull
+                ? '#34D399'
+                : '#F87171'
+              : bull
+                ? 'rgba(244,244,246,0.85)'
+                : 'rgba(113,113,122,0.75)';
+          const defaultBody =
+            chartTheme.theme === 'high_contrast'
+              ? bull
+                ? '#34D399'
+                : '#F87171'
+              : bull
+                ? 'rgba(244,244,246,0.9)'
+                : 'rgba(16,17,22,0.95)';
+
+          ctx.strokeStyle = customBarCol?.wickColor || customBarCol?.color || defaultWick;
           ctx.lineWidth = 1.1;
           ctx.beginPath();
           ctx.moveTo(cx, hiY);
           ctx.lineTo(cx, loY);
           ctx.stroke();
 
-          ctx.fillStyle = bull ? 'rgba(244,244,246,0.9)' : 'rgba(16,17,22,0.95)';
+          ctx.fillStyle = customBarCol?.color || defaultBody;
           const bTop = Math.min(openY, closeY);
           const bH = Math.max(1.8, Math.abs(closeY - openY));
           ctx.fillRect(cx - bodyW / 2, bTop, bodyW, bH);
-          if (!bull) {
+          if (customBarCol?.borderColor) {
+            ctx.strokeStyle = customBarCol.borderColor;
+            ctx.strokeRect(cx - bodyW / 2, bTop, bodyW, bH);
+          } else if (!bull && chartTheme.theme !== 'high_contrast' && !customBarCol) {
             ctx.strokeStyle = 'rgba(161,161,170,0.7)';
             ctx.strokeRect(cx - bodyW / 2, bTop, bodyW, bH);
           }
@@ -336,6 +389,22 @@ export function FootprintCanvas({ barWidth, setBarWidth, showBubbles }: Props) {
         ctx.textAlign = 'left';
         ctx.fillText(text, bx + 5, y - 1);
         ctx.restore();
+      });
+
+      // AI Co-Pilot Drawings (hline, zone, anchored_vp, rr_box) & Sandboxed Indicator Overlays
+      renderIndicatorsAndAiObjects({
+        ctx,
+        visible,
+        allCandles: fps,
+        bw,
+        plotW,
+        plotH,
+        minP,
+        maxP,
+        priceDecimals: meta.priceDecimals,
+        toY,
+        indicators,
+        aiObjects,
       });
 
       // Live Spot Price line + right-axis pill
