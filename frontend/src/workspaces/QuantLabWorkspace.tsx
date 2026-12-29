@@ -5,13 +5,16 @@ import {
   ExternalLink,
   FlaskConical,
   Lock,
+  Orbit,
   RefreshCw,
   ShieldAlert,
   Terminal,
 } from 'lucide-react';
+import { LiveStudioMetrics, QuantStudioCanvas3D } from './quantlab/QuantStudioCanvas3D';
 
 type StudioTrack = 'all' | 'signal_lab' | 'vol_terrain';
 type AspectMode = '16:9' | '9:16';
+type StageTab = '3d' | 'spec';
 
 interface LabMeta {
   id: string;
@@ -126,18 +129,37 @@ const EMPTY_STATUS: QuantLabStatusPayload = {
   labs: {},
 };
 
+/** Resolve repo-subpath base safely on both GitHub Pages (/nexus-terminal-mt5 without trailing /) and localhost. */
+function resolveAppBase(): string {
+  const path = window.location.pathname;
+  if (path.endsWith('/')) return path;
+  if (path.endsWith('.html')) return path.slice(0, path.lastIndexOf('/') + 1);
+  return `${path}/`;
+}
+
 export function QuantLabWorkspace() {
   const [track, setTrack] = useState<StudioTrack>('all');
   const [selectedId, setSelectedId] = useState<string>(LAB_CATALOG[0].id);
   const [aspect, setAspect] = useState<AspectMode>('16:9');
+  const [stageTab, setStageTab] = useState<StageTab>('3d');
+  const [autoRotate, setAutoRotate] = useState(true);
   const [statusData, setStatusData] = useState<QuantLabStatusPayload>(EMPTY_STATUS);
   const [manifest, setManifest] = useState<Record<string, ManifestEntry>>({});
+  const [liveMetrics, setLiveMetrics] = useState<LiveStudioMetrics>({
+    sourceBadge: 'CONNECTING BINANCE LIVE...',
+    spot: null,
+    corr: 0.58,
+    volPct: 1.0,
+  });
   const [loading, setLoading] = useState(false);
+
+  const appBase = useMemo(() => resolveAppBase(), []);
+  const seoHubUrl = `${appBase}insights/index.html`;
 
   const refresh = useCallback(async () => {
     setLoading(true);
     const [st, man] = await Promise.all([
-      fetch('./state/mt5_lab_status.json')
+      fetch(`${appBase}state/mt5_lab_status.json`)
         .then((r) => (r.ok ? (r.json() as Promise<QuantLabStatusPayload>) : null))
         .catch(() => null)
         .then(async (staticStatus) => {
@@ -146,18 +168,18 @@ export function QuantLabWorkspace() {
             const r = await fetch('/api/quant-lab/status');
             if (r.ok) return (await r.json()) as QuantLabStatusPayload;
           } catch {
-            /* offline or static GitHub Pages */
+            /* static GitHub Pages */
           }
           return EMPTY_STATUS;
         }),
-      fetch('./quant_studio/manifest.json')
+      fetch(`${appBase}quant_studio/manifest.json`)
         .then((r) => (r.ok ? (r.json() as Promise<Record<string, ManifestEntry>>) : {}))
         .catch(() => ({})),
     ]);
     setStatusData(st);
     setManifest(man);
     setLoading(false);
-  }, []);
+  }, [appBase]);
 
   useEffect(() => {
     void refresh();
@@ -175,7 +197,6 @@ export function QuantLabWorkspace() {
 
   const activeStatus = statusData.labs[activeLab.id] ?? { status: 'TODO_KHOA', math: false, lookahead_ok: false };
   const renderedEntry = manifest[activeLab.id];
-  const isUnlocked = activeStatus.status === 'PASSED' || Boolean(renderedEntry);
 
   const badgeClass = (st: string) => {
     if (st === 'PASSED') return 'border-emerald-400/40 bg-emerald-400/15 text-emerald-300';
@@ -190,17 +211,17 @@ export function QuantLabWorkspace() {
         <header className="flex h-10 shrink-0 items-center justify-between border-b border-white/[0.06] px-3.5">
           <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#A1A1AA]">
             <FlaskConical className="h-3.5 w-3.5 text-sky-300" />
-            <span>Quant Research Labs (#TODO KHOA)</span>
+            <span>Quant 3D Studio (#TODO KHOA)</span>
           </div>
           <div className="flex items-center gap-1.5">
             <a
-              href="./insights/index.html"
+              href={seoHubUrl}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/[0.05] px-2 py-1 text-[10px] text-[#E4E4E7] hover:border-white/25"
+              className="inline-flex items-center gap-1 rounded-lg border border-emerald-400/25 bg-emerald-400/10 px-2 py-1 text-[10px] font-medium text-emerald-300 hover:bg-emerald-400/20"
               title="Open NEXUS Insights SEO Hub"
             >
-              <BookOpen className="h-3 w-3 text-emerald-300" />
+              <BookOpen className="h-3 w-3" />
               <span>SEO Hub</span>
             </a>
             <button
@@ -279,14 +300,14 @@ export function QuantLabWorkspace() {
             <span className="font-mono font-semibold text-rose-400">{statusData.onnx_export}</span>
           </div>
           <div className="mt-1.5 text-[9px] opacity-80">
-            Offline Research strictly isolated from Live MT5 execution. Real data only (MT5 / PAXGUSDT / Yahoo).
+            Live 3D WebGL preview unlocked. Math verification &amp; ONNX export remain gated by #TODO(KHOA).
           </div>
         </div>
       </section>
 
-      {/* Right: Visual 3D Studio Viewport */}
+      {/* Right: Interactive Live 3D WebGL Studio + #TODO(KHOA) Spec Switcher */}
       <section className="glass-panel col-span-12 flex min-h-0 flex-col overflow-hidden rounded-2xl lg:col-span-8">
-        <header className="flex h-10 shrink-0 items-center justify-between border-b border-white/[0.06] px-4">
+        <header className="flex h-10 shrink-0 flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] px-4">
           <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#A1A1AA]">
             <span>{activeLab.workspaceName}</span>
             <span className="font-mono rounded bg-white/[0.08] px-1.5 py-0.5 text-[10px] text-white">
@@ -295,76 +316,127 @@ export function QuantLabWorkspace() {
           </div>
           <div className="flex items-center gap-2">
             <div className="flex gap-1 rounded-full border border-white/10 bg-black/30 p-0.5 text-[10px]">
-              {(['16:9', '9:16'] as const).map((m) => (
+              <button
+                type="button"
+                onClick={() => setStageTab('3d')}
+                className={`rounded-full px-2.5 py-0.5 font-medium transition ${
+                  stageTab === '3d' ? 'bg-white text-[#050712]' : 'text-[#A1A1AA] hover:text-white'
+                }`}
+              >
+                Live 3D Studio
+              </button>
+              <button
+                type="button"
+                onClick={() => setStageTab('spec')}
+                className={`rounded-full px-2.5 py-0.5 font-medium transition ${
+                  stageTab === 'spec' ? 'bg-white text-[#050712]' : 'text-[#A1A1AA] hover:text-white'
+                }`}
+              >
+                #TODO(KHOA) &amp; Gate
+              </button>
+            </div>
+
+            {stageTab === '3d' && (
+              <>
                 <button
-                  key={m}
                   type="button"
-                  onClick={() => setAspect(m)}
-                  className={`rounded-full px-2.5 py-0.5 font-medium transition ${
-                    aspect === m ? 'bg-white text-[#050712]' : 'text-[#A1A1AA] hover:text-white'
+                  onClick={() => setAutoRotate((v) => !v)}
+                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-medium transition ${
+                    autoRotate
+                      ? 'border-sky-400/40 bg-sky-400/15 text-sky-200'
+                      : 'border-white/10 text-[#A1A1AA] hover:text-white'
                   }`}
                 >
-                  {m === '16:9' ? '16:9 Studio' : '9:16 Reels'}
+                  <Orbit className="h-3 w-3" />
+                  <span>Orbit</span>
                 </button>
-              ))}
-            </div>
+                <div className="flex gap-1 rounded-full border border-white/10 bg-black/30 p-0.5 text-[10px]">
+                  {(['16:9', '9:16'] as const).map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      onClick={() => setAspect(m)}
+                      className={`rounded-full px-2 py-0.5 font-medium transition ${
+                        aspect === m ? 'bg-white text-[#050712]' : 'text-[#A1A1AA] hover:text-white'
+                      }`}
+                    >
+                      {m}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+
             {renderedEntry && (
               <a
-                href={`.${renderedEntry.file}`}
+                href={`${appBase}${renderedEntry.file.replace(/^\//, '')}`}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/[0.06] px-2.5 py-1 text-[10px] text-white hover:bg-white/10"
+                className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/[0.06] px-2 py-0.5 text-[10px] text-white hover:bg-white/10"
               >
-                <span>Standalone</span>
                 <ExternalLink className="h-3 w-3" />
               </a>
             )}
           </div>
         </header>
 
-        <div className="grid grid-cols-2 gap-3 border-b border-white/[0.05] px-4 py-2.5 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 border-b border-white/[0.05] px-4 py-2 sm:grid-cols-4">
           <div>
-            <div className="text-[9px] uppercase tracking-widest text-[#A1A1AA]">Verification Gate</div>
-            <div className="font-mono mt-0.5 text-sm font-semibold text-white">{activeStatus.status}</div>
-          </div>
-          <div>
-            <div className="text-[9px] uppercase tracking-widest text-[#A1A1AA]">Zero Look-Ahead</div>
-            <div
-              className={`font-mono mt-0.5 text-sm font-semibold ${
-                activeStatus.lookahead_ok ? 'text-emerald-300' : 'text-[#A1A1AA]'
-              }`}
-            >
-              {activeStatus.lookahead_ok ? 'VERIFIED (0 LEAK)' : 'PENDING CHECK'}
+            <div className="text-[9px] uppercase tracking-widest text-[#A1A1AA]">Live Data Feed</div>
+            <div className="font-mono mt-0.5 truncate text-xs font-semibold text-emerald-300">
+              {liveMetrics.sourceBadge}
             </div>
           </div>
           <div>
-            <div className="text-[9px] uppercase tracking-widest text-[#A1A1AA]">OOS Sharpe / DD</div>
+            <div className="text-[9px] uppercase tracking-widest text-[#A1A1AA]">PAXG Gold Spot</div>
             <div className="font-mono mt-0.5 text-sm font-semibold tabular-nums text-white">
-              {activeStatus.oos_sharpe !== undefined
-                ? `${activeStatus.oos_sharpe} / ${activeStatus.oos_dd ?? 0}%`
-                : 'AWAITING PASS'}
+              {liveMetrics.spot ? `$${liveMetrics.spot.toFixed(2)}` : 'SYNCING...'}
             </div>
           </div>
           <div>
-            <div className="text-[9px] uppercase tracking-widest text-[#A1A1AA]">Real Data Source</div>
-            <div className="font-mono mt-0.5 truncate text-xs text-[#A1A1AA]">
-              {renderedEntry?.source_badge ?? activeStatus.src ?? 'MT5 / PAXG / YAHOO'}
+            <div className="text-[9px] uppercase tracking-widest text-[#A1A1AA]">Corr ρ / Realized Vol</div>
+            <div className="font-mono mt-0.5 text-sm font-semibold tabular-nums text-sky-300">
+              {liveMetrics.corr >= 0 ? '+' : ''}
+              {liveMetrics.corr.toFixed(2)} / {liveMetrics.volPct.toFixed(2)}%
+            </div>
+          </div>
+          <div>
+            <div className="text-[9px] uppercase tracking-widest text-[#A1A1AA]">Math Gate Status</div>
+            <div className="font-mono mt-0.5 text-xs font-semibold text-amber-300">
+              {activeStatus.status} · ONNX {statusData.onnx_export}
             </div>
           </div>
         </div>
 
-        <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-auto bg-[#05070D]/90 p-4">
-          {isUnlocked && renderedEntry ? (
+        <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-auto bg-[#05070D] p-3">
+          {stageTab === '3d' ? (
             <div
-              className={`h-full overflow-hidden rounded-xl border border-white/10 bg-[#05070D] transition-all ${
-                aspect === '9:16' ? 'aspect-[9/16] max-w-[390px]' : 'w-full'
+              className={`relative h-full overflow-hidden rounded-xl border border-white/10 bg-[#05070D] transition-all ${
+                aspect === '9:16' ? 'aspect-[9/16] max-w-[360px]' : 'w-full'
               }`}
             >
-              <iframe
-                title={`3D Studio ${activeLab.id}`}
-                src={`.${renderedEntry.file}`}
-                className="h-full w-full border-0"
-              />
+              {renderedEntry && activeStatus.status === 'PASSED' ? (
+                <iframe
+                  title={`3D Studio ${activeLab.id}`}
+                  src={`${appBase}${renderedEntry.file.replace(/^\//, '')}`}
+                  className="h-full w-full border-0"
+                />
+              ) : (
+                <QuantStudioCanvas3D
+                  labId={activeLab.id}
+                  autoRotate={autoRotate}
+                  onMetrics={setLiveMetrics}
+                />
+              )}
+
+              <div className="pointer-events-none absolute bottom-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2">
+                <span className="font-mono rounded-lg border border-white/10 bg-black/70 px-2.5 py-1 text-[10px] text-amber-300 backdrop-blur-md">
+                  {activeLab.formula}
+                </span>
+                <span className="font-mono rounded-lg border border-white/10 bg-black/70 px-2.5 py-1 text-[10px] text-[#A1A1AA] backdrop-blur-md">
+                  Drag to rotate · Scroll to zoom · {aspect}
+                </span>
+              </div>
             </div>
           ) : (
             <div className="max-w-xl rounded-2xl border border-white/10 bg-white/[0.03] p-6 backdrop-blur-xl">
@@ -377,9 +449,7 @@ export function QuantLabWorkspace() {
                   <Lock className="h-5 w-5 text-amber-300" />
                 )}
                 <span className="font-mono text-xs font-semibold uppercase tracking-widest">
-                  {activeStatus.status === 'PASSED'
-                    ? 'LAB PASSED — READY TO RENDER 3D SCENE'
-                    : '3D SCENE LOCKED · COMPLETE #TODO(KHOA) FIRST'}
+                  {activeStatus.status} · DEFENSE GATE: {statusData.defense_gate}
                 </span>
               </div>
 
@@ -397,7 +467,7 @@ export function QuantLabWorkspace() {
               <div className="mt-4 rounded-xl border border-white/[0.08] bg-black/50 p-3">
                 <div className="flex items-center gap-1.5 text-[9px] font-semibold uppercase tracking-widest text-[#A1A1AA]">
                   <Terminal className="h-3 w-3" />
-                  <span>0-Token Verification &amp; 3D Studio Render Commands</span>
+                  <span>0-Token Verification &amp; Official 3D Export Commands</span>
                 </div>
                 <pre className="font-mono mt-2 overflow-x-auto text-[11px] text-emerald-300">
 {`python -m scripts.verify_mt5_lab --lab ${activeLab.id}

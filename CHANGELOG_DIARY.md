@@ -4,6 +4,11 @@
 
 ---
 
+## [2026-12-29] Mở khóa Live 3D WebGL Studio cho 6 Lab & Sửa triệt để lỗi 404 SEO Hub trên GitHub Pages
+- **Sửa lỗi 404 SEO Hub:** Sửa `resolveAppBase()` trong `frontend/src/workspaces/QuantLabWorkspace.tsx` (tự xử lý cả `/nexus-terminal-mt5` thiếu dấu `/` cuối) và đổi toàn bộ link trong `insights/index.html` từ `/` sang `../` để không bao giờ rớt về trang 404 gốc GitHub.
+- **Mở Live 3D Studio trên Web Online:** Tạo [`QuantStudioCanvas3D.tsx`](frontend/src/workspaces/quantlab/QuantStudioCanvas3D.tsx) (Three.js Cosmic Obsidian `#05070D`, đọc dữ liệu thật Binance `PAXGUSDT × BTCUSDT`, nút xoay camera `Orbit`, chuyển khung `16:9` / `9:16`) hiển thị ngay cho đủ 6 Lab mà vẫn giữ nguyên cổng kiểm định `# TODO(KHOA)` & `ONNX Export: LOCKED` ở tab `#TODO(KHOA) & Gate`.
+- **Build & Deploy:** Chạy `tsc --noEmit && npm run build` (0 lỗi), cập nhật `index.html`, `assets/`, `insights/`, đẩy lên `main`.
+
 ## [2026-12-29] Gộp lên `main` & Cập nhật trực tiếp Web Online GitHub Pages (`https://jnokhoaktd.github.io/nexus-terminal-mt5/`)
 - **Tích hợp trên `main` (`63cd052`):** Giữ nguyên toàn bộ Cosmic Galaxy / AI Market Brain / Signal Lab / MCP Bridge trên `main`, bổ sung workspace thứ 7 **Quant 3D Studio (phím `7`)** vào `frontend/` (`QuantLabWorkspace.tsx`, `FloatingDock.tsx`, `CosmicGalaxyScene.tsx`, `App.tsx`, `types.ts`) cùng nút mở **SEO Hub (`insights/index.html`)**.
 - **Gộp module:** Mang đầy đủ `AGENTS.md` (29 dòng), `.agents/`, `ops/`, `quant_labs/` (6 lab `# TODO(KHOA)` + `data_loader.py` dữ liệu thật), `scripts/verify_mt5_lab.py`, `scripts/render_quant_scene.py`, `state/mt5_lab_status.json`, `start_nexus_online_tunnel.ps1`, `DEPLOY_CLOUDFLARE_FREE.md` vào `main`.
