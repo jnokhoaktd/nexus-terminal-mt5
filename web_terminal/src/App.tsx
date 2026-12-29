@@ -6,6 +6,7 @@ import { FloatingDock } from './components/FloatingDock';
 import { useTerminal } from './store/useTerminal';
 import { binanceFeed } from './feeds/binance';
 import { connectMt5, startHubServices } from './feeds/hub';
+import { initLocalOpsTelemetry } from './lib/opsTelemetry';
 import { MarketsWorkspace } from './workspaces/MarketsWorkspace';
 import { OrbitWorkspace } from './workspaces/OrbitWorkspace';
 import { OrderFlowWorkspace } from './workspaces/OrderFlowWorkspace';
@@ -28,14 +29,16 @@ export function App() {
   const symbol = useTerminal((s) => s.symbol);
   const setWorkspace = useTerminal((s) => s.setWorkspace);
 
-  // Boot direct Binance Futures feed + Data Hub health/signal bus + background MT5 telemetry
+  // Boot direct Binance Futures feed + Data Hub health/signal bus + background MT5 & local ops telemetry
   useEffect(() => {
     binanceFeed.start(useTerminal.getState().symbol);
     const stopHub = startHubServices();
     const stopDefaultMt5 = connectMt5('XAUUSD');
+    const stopOpsTelemetry = initLocalOpsTelemetry();
     return () => {
       stopHub();
       stopDefaultMt5();
+      stopOpsTelemetry();
     };
   }, []);
 

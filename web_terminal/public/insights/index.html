@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>NEXUS Insights — Phân tích Orderflow, Footprint &amp; MT5 Thực chiến</title>
+    <meta
+      name="description"
+      content="Thư viện phân tích dòng lệnh Orderflow, Footprint Bid x Ask, Bookmap Liquidity Wall và quy trình quản trị rủi ro MT5 cho trader &amp; IB."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="NEXUS Insights — Orderflow &amp; Quantitative Trading Hub" />
+    <meta
+      property="og:description"
+      content="Dữ liệu thời gian thực từ MT5 &amp; Binance Futures, kiến trúc Cosmic Obsidian, tối ưu cho trader và đối tác IB."
+    />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "CollectionPage",
+        "name": "NEXUS Insights — Orderflow & MT5 Analytics",
+        "description": "Local-first SEO hub for Nexus Terminal MT5 trading analysis and IB education.",
+        "inLanguage": "vi"
+      }
+    </script>
+    <style>
+      :root {
+        --bg: #040507;
+        --glass: rgba(16, 19, 25, 0.72);
+        --border: rgba(255, 255, 255, 0.08);
+        --text: #e8ebf2;
+        --muted: #8a93a6;
+        --bull: #2ee6a6;
+        --amber: #f5c46b;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background: radial-gradient(circle at 50% 0%, rgba(145, 165, 210, 0.08), transparent 55%), var(--bg);
+        color: var(--text);
+        font-family: Inter, system-ui, -apple-system, sans-serif;
+        line-height: 1.6;
+      }
+      .wrap { max-width: 960px; margin: 0 auto; padding: 40px 20px 72px; }
+      .top {
+        display: flex; justify-content: space-between; align-items: center; gap: 16px;
+        border-bottom: 1px solid var(--border); padding-bottom: 18px; margin-bottom: 32px;
+      }
+      .brand { font-family: "JetBrains Mono", monospace; font-size: 13px; letter-spacing: 0.2em; font-weight: 600; }
+      .btn {
+        display: inline-flex; align-items: center; gap: 8px;
+        padding: 9px 16px; border-radius: 10px; text-decoration: none;
+        background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.16);
+        color: #fff; font-size: 13px; font-weight: 500;
+      }
+      .btn-accent { background: rgba(46, 230, 166, 0.14); border-color: rgba(46, 230, 166, 0.4); color: var(--bull); }
+      h1 { font-size: 28px; margin: 0 0 10px; letter-spacing: -0.02em; }
+      .lead { color: var(--muted); margin: 0 0 28px; max-width: 700px; }
+      .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 16px; }
+      .card {
+        background: var(--glass); border: 1px solid var(--border); border-radius: 16px;
+        padding: 20px; backdrop-filter: blur(20px);
+      }
+      .tag {
+        display: inline-block; font-family: "JetBrains Mono", monospace; font-size: 10px;
+        text-transform: uppercase; letter-spacing: 0.14em; color: var(--amber);
+        border: 1px solid rgba(245, 196, 107, 0.28); padding: 2px 8px; border-radius: 999px;
+      }
+      .card h2 { font-size: 17px; margin: 12px 0 8px; }
+      .card p { font-size: 13px; color: var(--muted); margin: 0 0 14px; }
+      .cta-box {
+        margin-top: 32px; padding: 22px; border-radius: 16px;
+        border: 1px solid rgba(46, 230, 166, 0.22); background: rgba(46, 230, 166, 0.05);
+        display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px;
+      }
+      footer {
+        margin-top: 40px; padding-top: 18px; border-top: 1px solid var(--border);
+        font-size: 12px; color: var(--muted);
+      }
+    </style>
+  </head>
+  <body>
+    <main class="wrap">
+      <header class="top">
+        <div class="brand">NEXUS // INSIGHTS (LOCAL SEO HUB)</div>
+        <a class="btn" href="/">Mở Cosmic Obsidian Terminal →</a>
+      </header>
+
+      <h1>Orderflow, Footprint &amp; Quản trị rủi ro MT5 thực chiến</h1>
+      <p class="lead">
+        Khu vực bài viết SEO &amp; nghiên cứu thị trường được tích hợp trực tiếp trong <code>web_terminal/</code>.
+        Kiểm thử toàn bộ giao diện và dữ liệu cục bộ trước khi xuất bản trực tuyến.
+      </p>
+
+      <section class="grid" aria-label="Featured guides">
+        <article class="card">
+          <span class="tag">Orderflow · Footprint</span>
+          <h2>Đọc Bid × Ask Footprint &amp; Session CVD cho Trader XAUUSD / BTCUSDT</h2>
+          <p>
+            Cách nhận diện vùng hấp thụ (Absorption), mất cân bằng thanh khoản (Imbalance) và điểm kiểm soát khối lượng
+            POC ngay trên Canvas 60 FPS kết nối feed live.
+          </p>
+          <a class="btn" href="/?utm_source=seo&amp;utm_campaign=orderflow-footprint-cvd-guide">Mở biểu đồ Footprint</a>
+        </article>
+
+        <article class="card">
+          <span class="tag">Liquidity · Bookmap</span>
+          <h2>Quét tường thanh khoản 3D Liq Map &amp; 2D Bookmap Heatmap</h2>
+          <p>
+            Theo dõi tường Limit Order (Bid/Ask Walls) theo thời gian thực 100ms từ sổ lệnh cấp sâu để tránh bẫy quét thanh khoản.
+          </p>
+          <a class="btn" href="/?utm_source=seo&amp;utm_campaign=liquidity-wall-bookmap-sweep">Mở 3D Liq Map</a>
+        </article>
+
+        <article class="card">
+          <span class="tag">MT5 · IB &amp; Risk</span>
+          <h2>Tự động tính Lot theo % Equity &amp; Nhật ký What-If Simulator</h2>
+          <p>
+            Kết nối trực tiếp MetaTrader 5 để kiểm soát drawdown ngày, mô phỏng đường cong kỳ vọng What-If và theo dõi hiệu suất theo setup.
+          </p>
+          <a class="btn" href="/?utm_source=seo&amp;utm_campaign=mt5-risk-lot-sizing-ib">Mở Journal Simulator</a>
+        </article>
+      </section>
+
+      <section class="cta-box">
+        <div>
+          <strong style="display:block;font-size:15px;">Dành cho Trader &amp; Đối tác IB muốn dùng NEXUS Terminal</strong>
+          <span style="font-size:13px;color:var(--muted);">
+            Trải nghiệm miễn phí trên máy local trước, hỗ trợ kết nối MT5, TradingView Webhook và Binance Futures.
+          </span>
+        </div>
+        <a
+          class="btn btn-accent"
+          href="/?utm_source=seo&amp;utm_campaign=ib-onboarding-local"
+          data-ib-cta="insights-index-ib"
+        >
+          Đăng ký trải nghiệm &amp; IB Partner →
+        </a>
+      </section>
+
+      <footer>
+        <strong>Miễn trừ trách nhiệm tài chính:</strong> Toàn bộ nội dung trên NEXUS Insights chỉ nhằm mục đích thông tin
+        và phân tích kỹ thuật dựa trên dữ liệu thị trường thời gian thực, không phải lời khuyên đầu tư tài chính.
+        Giao dịch CFD/Futures/Crypto tiềm ẩn rủi ro thua lỗ cao.
+      </footer>
+    </main>
+
+    <script src="/runtime-config.js"></script>
+    <script>
+      (function () {
+        var configured = (window.__NEXUS_HUB_URL__ || '').replace(/\/$/, '');
+        var isLocalDev = ['5173', '4173', '8000'].indexOf(window.location.port) !== -1;
+        var isLocalHost = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+        var hub = configured || (isLocalDev ? '' : (isLocalHost ? 'http://127.0.0.1:8000' : null));
+        if (hub === null) return;
+        function send(eventType, slug, campaign) {
+          fetch(hub + '/api/ops/event', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              event_type: eventType,
+              source: 'seo',
+              slug: slug || window.location.pathname,
+              campaign: campaign || ''
+            }),
+            keepalive: true
+          }).catch(function () {});
+        }
+        send('page_view', 'insights-index', 'seo-hub');
+        document.querySelectorAll('[data-ib-cta]').forEach(function (el) {
+          el.addEventListener('click', function () {
+            send('ib_click', el.getAttribute('data-ib-cta'), 'ib-onboarding-local');
+          });
+        });
+      })();
+    </script>
+  </body>
+</html>

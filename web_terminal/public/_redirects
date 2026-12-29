@@ -1,0 +1,5 @@
+# Cloudflare Pages routing rules
+# Static files in /insights/*.html and /assets/* are served directly before fallback.
+/insights   /insights/index.html  200
+/insights/  /insights/index.html  200
+/*          /index.html           200

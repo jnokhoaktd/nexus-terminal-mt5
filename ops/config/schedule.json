@@ -1,0 +1,35 @@
+{
+  "version": "1.0.0",
+  "timezone": "Asia/Ho_Chi_Minh",
+  "jobs": [
+    {
+      "id": "daily-morning-ops-digest",
+      "cron": "30 7 * * *",
+      "human_schedule": "07:30 daily (Vietnam Time, UTC+7)",
+      "llm_tokens": 0,
+      "command": "python -m ops.scripts.collect_trade_snapshot && python -m ops.scripts.morning_digest",
+      "outputs": [
+        "ops/state/trade_snapshot.json",
+        "ops/reports/morning_digest.md"
+      ],
+      "external_actions": false,
+      "permission_gate": "Allow"
+    },
+    {
+      "id": "weekly-closed-loop-review",
+      "cron": "0 9 * * 0",
+      "human_schedule": "09:00 every Sunday (Vietnam Time, UTC+7)",
+      "llm_tokens": "on-demand-only (reads <= 800-token snapshot + attribution summary)",
+      "skill": "trade-closed-loop",
+      "command": "python -m ops.scripts.collect_trade_snapshot --update-attribution",
+      "outputs": [
+        "ops/state/winning_patterns.json"
+      ],
+      "external_actions": false,
+      "permission_gate": "Allow"
+    }
+  ],
+  "slash_schedule_command": "/schedule 30 7 * * * --tz Asia/Ho_Chi_Minh --cmd \"python -m ops.scripts.collect_trade_snapshot && python -m ops.scripts.morning_digest\"",
+  "windows_task_scheduler_ps1": "schtasks /Create /TN \"NexusTerminal_MorningOps\" /TR \"powershell -NoProfile -WindowStyle Hidden -Command \\\"Set-Location '<REPO_ROOT>'; python -m ops.scripts.collect_trade_snapshot; python -m ops.scripts.morning_digest\\\"\" /SC DAILY /ST 07:30 /F",
+  "linux_crontab": "CRON_TZ=Asia/Ho_Chi_Minh\n30 7 * * * cd <REPO_ROOT> && python3 -m ops.scripts.collect_trade_snapshot && python3 -m ops.scripts.morning_digest >> ops/reports/cron.log 2>&1"
+}

@@ -62,7 +62,7 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=settings.cors_origins,
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -153,3 +153,13 @@ async def api_marketcap_overview(limit: int = Query(default=30, ge=1, le=100)) -
 @app.get("/api/calendar/economic", response_model=CalendarResponse)
 async def api_economic_calendar() -> CalendarResponse:
     return await calendar_service.get_calendar()
+
+
+# ------------------------------------------------------ Local Ops Telemetry
+try:
+    from ops.telemetry import router as _ops_router
+
+    app.include_router(_ops_router)
+except Exception:
+    pass
+

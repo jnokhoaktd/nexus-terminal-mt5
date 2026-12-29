@@ -8,7 +8,7 @@ Real environment variables always win over values in ``.env``.
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -77,6 +77,12 @@ def _env_bool(key: str, default: bool) -> bool:
     return raw.lower() in ("1", "true", "yes", "on")
 
 
+def _env_origins(key: str, default: str = "*") -> list[str]:
+    raw = _env_str(key, default) or default
+    items = [part.strip().rstrip("/") for part in raw.split(",") if part.strip()]
+    return items or ["*"]
+
+
 @dataclass
 class Settings:
     """Runtime settings. Mutable on purpose so tests can monkeypatch attributes."""
@@ -85,6 +91,7 @@ class Settings:
     tv_webhook_secret: str = ""
     hub_host: str = "127.0.0.1"
     hub_port: int = 8000
+    cors_origins: list[str] = field(default_factory=lambda: ["*"])
     mt5_login: int | None = None
     mt5_password: str = ""
     mt5_server: str = ""
@@ -107,6 +114,7 @@ def load_settings() -> Settings:
         tv_webhook_secret=_env_str("TV_WEBHOOK_SECRET"),
         hub_host=_env_str("HUB_HOST", "127.0.0.1") or "127.0.0.1",
         hub_port=_env_int("HUB_PORT", 8000),
+        cors_origins=_env_origins("HUB_CORS_ORIGINS", "*"),
         mt5_login=login,
         mt5_password=_env_str("MT5_PASSWORD"),
         mt5_server=_env_str("MT5_SERVER"),
