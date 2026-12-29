@@ -4,6 +4,18 @@
 
 ---
 
+## [2026-12-29] Tích hợp Quant Lab & 3D Studio lên Web Terminal Online (`Alt+7`)
+- **Backend (`data_hub/main.py`):** Thêm endpoint chỉ đọc `GET /api/quant-lab/status` trả file nén `state/mt5_lab_status.json` (`< 500` tokens).
+- **Frontend (`web_terminal/`):** Tạo workspace thứ 7 [`QuantLabWorkspace.tsx`](web_terminal/src/workspaces/QuantLabWorkspace.tsx) (`Alt+7` trên `FloatingDock.tsx`) gộp **Anti-Overfitting Signal Lab** & **3D Volatility Terrain**, hỗ trợ khung `16:9 Studio` / `9:16 Reels`, đọc live `/api/quant-lab/status` + fallback tĩnh `/quant_studio/manifest.json` cho Cloudflare Pages 24/7.
+- **Kiểm thử & Đẩy Online:** Đã pass `12/12` `pytest`, `tsc --noEmit`, `npm run build` (0 lỗi) và push lên nhánh `feat/cosmic-obsidian-ui` (tự cập nhật PR #2 & Cloudflare Pages).
+
+## [2026-12-29] Dựng Quant Research Lab & Visual 3D Studio (6 Lab `# TODO(KHOA)`)
+- **Backup & Luật AI:** Tạo nhánh backup `backup/pre-mt5-quant-lab`; rút gọn `AGENTS.md` còn **29 dòng** (`<= 60`), khóa luật cấm AI viết hộ `# TODO(KHOA)`, bắt buộc Zero Look-Ahead Bias, Walk-Forward OOS và Defense Gate trước khi mở Lab mới / export ONNX.
+- **Dữ liệu thật (`quant_labs/data_loader.py`):** Tải dữ liệu lịch sử/live thực theo chuỗi ưu tiên `MT5 (broker suffix) -> Binance REST (PAXGUSDT/BTCUSDT) -> Yahoo Finance (GC=F, NQ=F, DX-Y.NYB)` kèm `source_badge`, tuyệt đối không có mảng giá mock cứng.
+- **6 Lab định lượng (`quant_labs/lab_01..06/`):** Dựng đủ khung `# TODO(KHOA)` + docstring công thức LaTeX cho cả 6 lab, kèm bộ starter README đầy đủ cho `lab_01_dom_voxels` và `lab_02_tail_copula`.
+- **0-Token Verifier & 3D Studio (`scripts/`):** Tạo `scripts/verify_mt5_lab.py` (chấm toán + Zero Look-Ahead + OOS, xuất `state/mt5_lab_status.json` chỉ `168/500` tokens) và `scripts/render_quant_scene.py` (khóa cứng khi chưa `PASSED`, xuất WebGL/Plotly 3D Cosmic Obsidian `#05070D` có nút xoay camera mượt và chuyển khung `16:9` / `9:16`).
+- **Kiểm thử:** `AGENTS.md` = 29 dòng, `verify_mt5_lab.py --all` = `168/500` tokens, render gate chặn đúng `TODO_KHOA`, `fetch_real_ohlcv("XAUUSD", "M1")` kéo thành công `BINANCE_SPOT:PAXGUSDT`, và `pytest ops/tests data_hub/tests` = `12/12 passed`.
+
 ## [2026-12-29] Cấu hình Deploy Free Cách 1 (Cloudflare Pages + Cloudflare Tunnel)
 - **Mục tiêu:** Chuẩn bị sẵn bộ cấu hình triển khai miễn phí 0đ/tháng (Frontend + SEO tĩnh 24/7 trên Cloudflare Pages, Backend `data_hub/` + MT5 Live + Ollama + Ops 0-token chạy trên Windows qua Cloudflare Tunnel).
 - **Backend (`data_hub/`):** Thêm `HUB_CORS_ORIGINS` trong `data_hub/config.py` và nối vào `CORSMiddleware` của `data_hub/main.py` để siết domain khi public online.

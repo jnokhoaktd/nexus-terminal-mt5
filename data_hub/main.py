@@ -163,3 +163,25 @@ try:
 except Exception:
     pass
 
+
+# -------------------------------------------- Quant Research Lab Status (Read-Only)
+@app.get("/api/quant-lab/status")
+async def api_quant_lab_status() -> dict[str, object]:
+    import json as _json
+    from pathlib import Path as _Path
+
+    status_path = _Path(__file__).resolve().parent.parent / "state" / "mt5_lab_status.json"
+    if status_path.is_file():
+        try:
+            return _json.loads(status_path.read_text(encoding="utf-8"))
+        except Exception:
+            pass
+    return {
+        "ts_utc": "",
+        "passed": "0/6",
+        "defense_gate": "MANUAL_REQUIRED",
+        "onnx_export": "LOCKED",
+        "labs": {},
+    }
+
+

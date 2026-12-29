@@ -1,6 +1,6 @@
 /** Shared domain types for the Cosmic Obsidian terminal. Hub payloads mirror data_hub/API_CONTRACT.md. */
 
-export type WorkspaceId = 'markets' | 'orbit' | 'orderflow' | 'liquidity' | 'macro' | 'journal';
+export type WorkspaceId = 'markets' | 'orbit' | 'orderflow' | 'liquidity' | 'macro' | 'journal' | 'quantlab';
 
 export type FeedState = 'connecting' | 'live' | 'simulated' | 'down';
 export type HubState = 'online' | 'offline' | 'checking';

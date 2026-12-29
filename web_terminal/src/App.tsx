@@ -13,6 +13,7 @@ import { OrderFlowWorkspace } from './workspaces/OrderFlowWorkspace';
 import { LiquidityWorkspace } from './workspaces/LiquidityWorkspace';
 import { MacroWorkspace } from './workspaces/MacroWorkspace';
 import { JournalWorkspace } from './workspaces/JournalWorkspace';
+import { QuantLabWorkspace } from './workspaces/QuantLabWorkspace';
 import type { WorkspaceId } from './types';
 
 const HOTKEY_MAP: Record<string, WorkspaceId> = {
@@ -22,6 +23,7 @@ const HOTKEY_MAP: Record<string, WorkspaceId> = {
   '4': 'liquidity',
   '5': 'macro',
   '6': 'journal',
+  '7': 'quantlab',
 };
 
 export function App() {
@@ -47,7 +49,7 @@ export function App() {
     binanceFeed.switchSymbol(symbol);
   }, [symbol]);
 
-  // Alt+1..6 spatial workspace hotkeys
+  // Alt+1..7 spatial workspace hotkeys
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.altKey && HOTKEY_MAP[e.key]) {
@@ -80,6 +82,7 @@ export function App() {
             {workspace === 'liquidity' && <LiquidityWorkspace />}
             {workspace === 'macro' && <MacroWorkspace />}
             {workspace === 'journal' && <JournalWorkspace />}
+            {workspace === 'quantlab' && <QuantLabWorkspace />}
           </motion.div>
         </AnimatePresence>
       </main>

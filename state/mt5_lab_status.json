@@ -1,0 +1,39 @@
+{
+  "ts_utc": "2026-12-29T18:10:13Z",
+  "passed": "0/6",
+  "defense_gate": "MANUAL_REQUIRED",
+  "onnx_export": "LOCKED",
+  "labs": {
+    "lab_01_dom_voxels": {
+      "status": "TODO_KHOA",
+      "math": false,
+      "lookahead_ok": false
+    },
+    "lab_02_tail_copula": {
+      "status": "TODO_KHOA",
+      "math": false,
+      "lookahead_ok": false
+    },
+    "lab_03_sobol_stress": {
+      "status": "TODO_KHOA",
+      "math": false,
+      "lookahead_ok": false
+    },
+    "lab_04_market_impact": {
+      "status": "TODO_KHOA",
+      "math": false,
+      "lookahead_ok": false
+    },
+    "lab_05_regime_slices": {
+      "status": "TODO_KHOA",
+      "math": false,
+      "lookahead_ok": false
+    },
+    "lab_06_orderbook_pde": {
+      "status": "TODO_KHOA",
+      "math": false,
+      "lookahead_ok": false
+    }
+  },
+  "tok": 168
+}

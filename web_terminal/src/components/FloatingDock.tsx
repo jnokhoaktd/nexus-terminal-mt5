@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { BarChart3, BookOpen, CalendarClock, Globe2, Layers, Orbit } from 'lucide-react';
+import { BarChart3, BookOpen, CalendarClock, FlaskConical, Globe2, Layers, Orbit } from 'lucide-react';
 import { useTerminal } from '../store/useTerminal';
 import type { WorkspaceId } from '../types';
 
@@ -10,6 +10,7 @@ const ITEMS: Array<{ id: WorkspaceId; label: string; short: string; keyHint: str
   { id: 'liquidity', label: '3D Liq Map & Bookmap', short: 'Liq Map', keyHint: '4', Icon: Layers },
   { id: 'macro', label: 'Macro & CMC Feed', short: 'Macro', keyHint: '5', Icon: CalendarClock },
   { id: 'journal', label: 'Journal & What-If Sim', short: 'Journal', keyHint: '6', Icon: BookOpen },
+  { id: 'quantlab', label: 'Quant Research Lab & 3D Studio', short: 'Quant Lab', keyHint: '7', Icon: FlaskConical },
 ];
 
 export function FloatingDock() {
