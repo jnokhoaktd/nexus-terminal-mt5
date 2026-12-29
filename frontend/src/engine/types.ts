@@ -4,7 +4,8 @@ export type WorkspaceId =
   | 'orderflow'
   | 'liqmap'
   | 'macro'
-  | 'journal';
+  | 'journal'
+  | 'quantlab';
 
 export type TimeframeId = 'M1' | 'M5' | 'M15' | 'H1' | 'H4' | 'D1';
 

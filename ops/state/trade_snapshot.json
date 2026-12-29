@@ -1,0 +1,72 @@
+{
+  "ts_utc": "2026-12-29T06:10:59Z",
+  "vn_time": "2026-12-29 13:10 VN",
+  "overall": "DEGRADED",
+  "tradfi_market_closed": false,
+  "feeds": [
+    {
+      "name": "data_hub",
+      "status": "LIVE",
+      "latency_ms": 28,
+      "live_publishable": true,
+      "detail": "ok"
+    },
+    {
+      "name": "mt5_xauusd_us100",
+      "status": "STANDBY",
+      "latency_ms": null,
+      "live_publishable": false,
+      "detail": "MT5 standby/closed (non-publishable)"
+    },
+    {
+      "name": "binance_live",
+      "status": "LIVE",
+      "latency_ms": 644,
+      "live_publishable": true,
+      "detail": "3 live pairs"
+    },
+    {
+      "name": "marketcap",
+      "status": "LIVE",
+      "latency_ms": 8,
+      "live_publishable": true,
+      "detail": "coingecko"
+    }
+  ],
+  "live_movers": [
+    {
+      "symbol": "SOLUSDT",
+      "price": 60.19,
+      "chg_24h": 1.81,
+      "source": "binance_live"
+    },
+    {
+      "symbol": "BTCUSDT",
+      "price": 49011.43,
+      "chg_24h": 1.26,
+      "source": "binance_live"
+    },
+    {
+      "symbol": "ETHUSDT",
+      "price": 1574.93,
+      "chg_24h": 1.19,
+      "source": "binance_live"
+    }
+  ],
+  "metrics_24h": {
+    "active_users": 0,
+    "new_signups": 0,
+    "ib_clicks": 0,
+    "page_views": 0,
+    "frontend_errors": 0,
+    "api_errors": 0
+  },
+  "top_errors": [],
+  "queue": {
+    "pending": 3,
+    "approved": 0,
+    "dispatched": 0,
+    "rejected": 0
+  },
+  "token_est": 413
+}

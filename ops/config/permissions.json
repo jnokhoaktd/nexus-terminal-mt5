@@ -1,0 +1,77 @@
+{
+  "version": "1.0.0",
+  "mode": "local-first-human-in-the-loop",
+  "rules": {
+    "allow": [
+      {
+        "id": "ops.read_compressed_state",
+        "action": "Read ops/state/trade_snapshot.json, winning_patterns.json, morning_digest.md",
+        "decision": "Allow"
+      },
+      {
+        "id": "ops.run_zero_token_collectors",
+        "action": "Run collect_trade_snapshot.py, local_filter.py, morning_digest.py locally",
+        "decision": "Allow"
+      },
+      {
+        "id": "ops.draft_to_pending_queue",
+        "action": "Write content drafts, SEO drafts, or patch proposals to ops/queue/pending/",
+        "decision": "Allow"
+      },
+      {
+        "id": "ops.local_verify",
+        "action": "Run local pytest, tsc --noEmit, npm run build, and approval_and_dispatch.py --dry-run",
+        "decision": "Allow"
+      }
+    ],
+    "ask": [
+      {
+        "id": "external.publish_social_webhook",
+        "action": "Dispatch approved social post or community alert via --live webhook/API",
+        "decision": "Ask"
+      },
+      {
+        "id": "external.send_email_newsletter",
+        "action": "Send approved trader/IB email newsletter via SMTP or email API",
+        "decision": "Ask"
+      },
+      {
+        "id": "external.deploy_web_online",
+        "action": "Deploy web_terminal or data_hub to any public/online server or cloud provider",
+        "decision": "Ask"
+      },
+      {
+        "id": "external.git_push_or_pr",
+        "action": "Run git push, create/merge GitHub PR, or publish release",
+        "decision": "Ask"
+      },
+      {
+        "id": "queue.approve_item",
+        "action": "Move an item from ops/queue/pending/ to ops/queue/approved/",
+        "decision": "Ask"
+      },
+      {
+        "id": "config.modify_secrets",
+        "action": "Modify .env secrets, API keys, or webhook credentials",
+        "decision": "Ask"
+      }
+    ],
+    "deny": [
+      {
+        "id": "integrity.no_fake_prices",
+        "action": "Use standby, mock, static, or simulated prices in market analysis or posts",
+        "decision": "Deny"
+      },
+      {
+        "id": "integrity.require_disclaimer",
+        "action": "Dispatch any market post, video script, email, or SEO article without financial disclaimer",
+        "decision": "Deny"
+      },
+      {
+        "id": "tokens.no_raw_log_dump",
+        "action": "Load raw events.jsonl or raw server logs directly into LLM context",
+        "decision": "Deny"
+      }
+    ]
+  }
+}

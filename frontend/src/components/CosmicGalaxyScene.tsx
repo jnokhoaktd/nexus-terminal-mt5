@@ -139,6 +139,7 @@ const WORKSPACE_CAMERA: Record<
   liqmap: { pos: [1.6, -1.2, 21], look: [-0.3, 0.2, 0], accentA: [0.14, 0.85, 0.96], accentB: [0.62, 0.32, 0.95] },
   macro: { pos: [-1.2, 1.4, 25], look: [0, -0.2, 0], accentA: [0.18, 0.58, 0.95], accentB: [0.94, 0.62, 0.18] },
   journal: { pos: [1.8, 0.7, 22], look: [-0.2, 0, 0], accentA: [0.12, 0.80, 0.88], accentB: [0.95, 0.52, 0.32] },
+  quantlab: { pos: [-1.5, 1.1, 21.5], look: [0.2, 0.1, 0], accentA: [0.22, 0.85, 0.98], accentB: [0.85, 0.42, 0.15] },
 };
 
 function VolumetricNebulaBackdrop({

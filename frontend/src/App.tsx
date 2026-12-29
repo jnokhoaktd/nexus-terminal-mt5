@@ -18,6 +18,7 @@ import { MacroWorkspace } from './workspaces/MacroWorkspace';
 import { OrbitWorkspace } from './workspaces/OrbitWorkspace';
 import { OrderFlowWorkspace } from './workspaces/OrderFlowWorkspace';
 import { OverviewWorkspace } from './workspaces/OverviewWorkspace';
+import { QuantLabWorkspace } from './workspaces/QuantLabWorkspace';
 
 const WORKSPACE_ORDER: WorkspaceId[] = [
   'overview',
@@ -26,6 +27,7 @@ const WORKSPACE_ORDER: WorkspaceId[] = [
   'liqmap',
   'macro',
   'journal',
+  'quantlab',
 ];
 
 const PAGE_VARIANTS = {
@@ -141,6 +143,7 @@ export function App() {
             {activeWorkspace === 'liqmap' && <LiquidityMapWorkspace />}
             {activeWorkspace === 'macro' && <MacroWorkspace />}
             {activeWorkspace === 'journal' && <JournalWorkspace />}
+            {activeWorkspace === 'quantlab' && <QuantLabWorkspace />}
           </motion.div>
         </AnimatePresence>
       </main>

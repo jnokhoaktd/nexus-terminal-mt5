@@ -2,6 +2,7 @@ import { motion } from 'framer-motion';
 import {
   Activity,
   BookOpen,
+  FlaskConical,
   Globe,
   Layers,
   LayoutGrid,
@@ -25,6 +26,7 @@ const DOCK_ITEMS: DockItem[] = [
   { id: 'liqmap', label: 'Liq Map', keyHint: '4', icon: Layers },
   { id: 'macro', label: 'Macro', keyHint: '5', icon: Globe },
   { id: 'journal', label: 'Journal & Lab', keyHint: '6', icon: BookOpen },
+  { id: 'quantlab', label: 'Quant 3D Studio', keyHint: '7', icon: FlaskConical },
 ];
 
 export function FloatingDock() {

@@ -1,0 +1,48 @@
+{
+  "updated_utc": "2026-12-29T00:00:00Z",
+  "window_days": 7,
+  "top_patterns": [
+    {
+      "rank": 1,
+      "topic": "orderflow-footprint-cvd-guide",
+      "format": "seo_article",
+      "channel": "seo",
+      "signups": 0,
+      "ib_clicks": 0,
+      "page_views": 0,
+      "score": 0.0,
+      "sample_hook": "Cách đọc Footprint Bid x Ask & CVD thực chiến cho trader XAUUSD/BTCUSDT"
+    },
+    {
+      "rank": 2,
+      "topic": "liquidity-wall-bookmap-sweep",
+      "format": "short_post",
+      "channel": "x_fb_telegram",
+      "signups": 0,
+      "ib_clicks": 0,
+      "page_views": 0,
+      "score": 0.0,
+      "sample_hook": "Bóc tách tường thanh khoản (Liquidity Wall) trên Bookmap 2D/3D trong 45 giây"
+    },
+    {
+      "rank": 3,
+      "topic": "mt5-risk-lot-sizing-ib",
+      "format": "email_ib",
+      "channel": "email_ib",
+      "signups": 0,
+      "ib_clicks": 0,
+      "page_views": 0,
+      "score": 0.0,
+      "sample_hook": "Quy trình quản trị rủi ro 0.5%/lệnh và đồng bộ nhật ký MT5 tự động"
+    }
+  ],
+  "recommended_next_hooks": [
+    "Phân tích Orderflow CVD + Liquidity Map trực tiếp khi thị trường có biến động LIVE > 2%",
+    "So sánh Bookmap 2D vs 3D Liquidity Canyon cho trader scalping phiên Âu-Mỹ",
+    "Hướng dẫn tối ưu rebate IB & tự động hóa nhật ký giao dịch MT5"
+  ],
+  "avoid_topics": [
+    "dự đoán giá chắc chắn 100%",
+    "báo kèo dùng giá giả lập hoặc dữ liệu cuối tuần MARKET_CLOSED"
+  ]
+}
