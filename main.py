@@ -880,6 +880,11 @@ async def save_custom_indicators(payload: dict):
     return {"status": "saved"}
 
 
+@app.get("/nexus_signal_lab.js")
+async def serve_nexus_signal_lab_js():
+    return _FileResponse("nexus_signal_lab.js", media_type="application/javascript")
+
+
 # === FLOWSTATE COSMIC OBSIDIAN FRONTEND ASSETS ===
 _ASSETS_DIR = _os.path.join(_os.path.dirname(__file__), "assets")
 if _os.path.isdir(_ASSETS_DIR):
