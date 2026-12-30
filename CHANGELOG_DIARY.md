@@ -4,6 +4,9 @@
 
 ---
 
+## [2026-12-30 22:06 +07] Merge PR #1 `feat/ai-quant-model` vào `main` (`c951509`)
+- `2026-12-30 22:06 +07` | Merge PR #1 `feat/ai-quant-model` vào `main` (`--no-ff`, merge commit `c951509`, xử lý 4 conflict nhỏ tại `.gitignore`, `main.py`, `requirements.txt`, `tests/test_signal_lab.py`) | **Module chính:** `ml_engine/{features,validation,train,backtest,inference_service,signal_lab,api,mt5_compat,data_generator,run_pipeline}.py`, `main.py` (thêm `/nexus_signal_lab.js`), `legacy_terminal.html`, `nexus_signal_lab.js`, `nexus_web_bridge.js`. **Thuật toán ML thực tế:** Causal `GaussianHMM` (`hmmlearn`) Regime Filter, `LightGBM` (`LGBMClassifier`) & `CatBoost` (`CatBoostClassifier`) Primary + `LightGBM` Meta-Labeler (Optuna tuning, Triple-Barrier Labeling, Purged 5-Fold CV & Purged Walk-Forward, Kelly sizing), `Benjamini-Hochberg FDR` Signal Lab, xuất & suy luận CPU `ONNX Runtime` | **pytest:** `36 passed` (`tests/test_ml_engine.py` + `tests/test_signal_lab.py`, 0 failed).
+
 ## [2026-12-29] Mở khóa Live 3D WebGL Studio cho 6 Lab & Sửa triệt để lỗi 404 SEO Hub trên GitHub Pages
 - **Sửa lỗi 404 SEO Hub:** Sửa `resolveAppBase()` trong `frontend/src/workspaces/QuantLabWorkspace.tsx` (tự xử lý cả `/nexus-terminal-mt5` thiếu dấu `/` cuối) và đổi toàn bộ link trong `insights/index.html` từ `/` sang `../` để không bao giờ rớt về trang 404 gốc GitHub.
 - **Mở Live 3D Studio trên Web Online:** Tạo [`QuantStudioCanvas3D.tsx`](frontend/src/workspaces/quantlab/QuantStudioCanvas3D.tsx) (Three.js Cosmic Obsidian `#05070D`, đọc dữ liệu thật Binance `PAXGUSDT × BTCUSDT`, nút xoay camera `Orbit`, chuyển khung `16:9` / `9:16`) hiển thị ngay cho đủ 6 Lab mà vẫn giữ nguyên cổng kiểm định `# TODO(KHOA)` & `ONNX Export: LOCKED` ở tab `#TODO(KHOA) & Gate`.
